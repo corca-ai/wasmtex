@@ -9,10 +9,6 @@
   "licenseDirectoryPath": "../../../LICENSES/",
   "requirementsPath": "../../../docs/licensing.md",
   "componentInventoryPath": "../../../scripts/engine-components-2026.json",
-  "correspondingSource": {
-    "url": "https://github.com/corca-ai/wasmtex/releases/download/engine-2026-f5d94438a7c75a23/wasmtex-2026-f5d94438a7c75a23-source.tar.xz",
-    "sha256": "e6a1f9b8ad84c7127368bb521217af381407fcc0d5c5518114345d55b470d637"
-  },
   "requiredBuildFamilies": [
     "pdftex",
     "bibtex",
@@ -142,5 +138,9 @@
       ]
     }
   ],
-  "releaseBlockers": []
+  "releaseBlockers": [],
+  "correspondingSource": {
+    "url": "https://github.com/corca-ai/wasmtex/releases/download/engine-2026-e70bd014ab144891/wasmtex-2026-e70bd014ab144891-source.tar.xz",
+    "sha256": "1770915e5ed74cfe8b1b7a32f12ba76e02bd60bb47673fbb806aa2adc6ef1818"
+  }
 }

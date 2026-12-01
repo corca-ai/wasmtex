@@ -9,10 +9,6 @@
   "licenseDirectoryPath": "../../../LICENSES/",
   "requirementsPath": "../../../docs/licensing.md",
   "componentInventoryPath": "../../../scripts/engine-components-2025.json",
-  "correspondingSource": {
-    "url": "https://github.com/corca-ai/wasmtex/releases/download/engine-2025-3a6c0df0b2b95005/wasmtex-2025-3a6c0df0b2b95005-source.tar.xz",
-    "sha256": "34529fcbdf887731d229fe8e25acacf862d04115cacdc0df0ba244a71017136b"
-  },
   "requiredBuildFamilies": [
     "pdftex",
     "bibtex",
@@ -142,5 +138,9 @@
       ]
     }
   ],
-  "releaseBlockers": []
+  "releaseBlockers": [],
+  "correspondingSource": {
+    "url": "https://github.com/corca-ai/wasmtex/releases/download/engine-2025-c4f4b4aab22c9cd3/wasmtex-2025-c4f4b4aab22c9cd3-source.tar.xz",
+    "sha256": "bf65d948f8d2b09f830d85d1a40b67504fcdc92d5d55506a27639ca20c29df19"
+  }
 }

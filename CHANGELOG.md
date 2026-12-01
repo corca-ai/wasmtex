@@ -11,6 +11,8 @@ breaking changes are called out under **Changed** with a ⚠️ marker.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-01
+
 ### Added
 
 - Separate opt-in `@wasmtex/eps-converter` package with pinned Stet runtime,
@@ -378,5 +380,6 @@ real-time PDF preview.
 - Licensing & compliance tooling: per-version license manifests, SBOM generation,
   corresponding-source archives, and release-notice gates.
 
-[Unreleased]: https://github.com/corca-ai/wasmtex/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/corca-ai/wasmtex/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.1
 [0.1.0]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.0
