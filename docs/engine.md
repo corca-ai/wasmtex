@@ -59,6 +59,16 @@ This separation keeps the authored protocol reviewable, makes generated artifact
 reproducible, and leaves each external component replaceable behind its existing
 boundary.
 
+## TeX capacity settings
+
+The pdfTeX and XeTeX controllers set `font_max = 9000`, matching TeX Live
+instead of the Web2C fallback of 500. LuaHBTeX manages its font table dynamically
+and does not use this Web2C limit. BibTeX and BibTeX8 set `glob_str_size = 200000`
+and `ent_str_size = 500` so long author lists and bibliography labels are not
+truncated by the compiled-in defaults. These controller settings apply when
+loading existing formats as well as on repeated runs; adopting them requires
+the corresponding engine assets, independently of the SDK package.
+
 ## Shared immutable file storage
 
 pdfTeX and XeTeX format installation and dvipdfmx font aliases borrow one owned byte buffer for
