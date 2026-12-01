@@ -149,6 +149,9 @@ function writeTexmfCnf() {
     // (default 20000): max_print_line >= buf_size trips BibTeX's init sanity
     // check ("...is a bad...") and aborts before writing any .bbl.
     "max_print_line = 1000",
+    // Match TeX Live capacities; Web2C defaults truncate long author lists/labels.
+    "glob_str_size = 200000",
+    "ent_str_size = 500",
     ""
   ].join("\n");
   FS.writeFile(WORKROOT + "/texmf.cnf", cnf);

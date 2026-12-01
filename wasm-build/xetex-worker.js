@@ -135,6 +135,7 @@ function writeTexmfCnf() {
     `TEXPSHEADERS = .;${c}`,
     'main_memory = 12000000',
     'font_mem_size = 8000000',
+    'font_max = 9000',
     'pool_size = 10000000',
     'buf_size = 5000000',
     'hash_extra = 2000000',

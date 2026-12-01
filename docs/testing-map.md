@@ -31,6 +31,12 @@ remains the authority for changed engine artifacts and supported annual profiles
   job. A test file's presence is not evidence that a PR ran it. Use the matching
   annual mirror and record the command, candidate artifacts and result.
 
+The opt-in `TEXLIVE_CAPACITY_SMOKE=1` suite
+(`src/engine/texlive-capacity.smoke.test.ts`) loads over 500 fonts through
+pdfTeX/XeTeX and checks complete long global/entry strings through BibTeX/BibTeX8,
+including repeated execution. Run it against candidate assets for both annual
+profiles; the ordinary PR suite does not enable it.
+
 ## Behavior, evidence and remaining gaps
 
 Paths below are representative owners, not counts of all tests. A failure or

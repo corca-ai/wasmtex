@@ -28,6 +28,9 @@ breaking changes are called out under **Changed** with a ⚠️ marker.
 
 ### Fixed
 
+- Match TeX Live internal font limits in pdfTeX/XeTeX and string limits in
+  BibTeX/BibTeX8, avoiding failed font loads and truncated bibliography entries (#249).
+
 - Ignore command-definition targets when indexing citations and references, avoiding
   false undefined-citation warnings for style aliases such as `\renewcommand\cite{\citep}`.
 

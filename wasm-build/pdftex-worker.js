@@ -263,6 +263,7 @@ function writeTexmfCnf(buildingFormat) {
         "extra_mem_top = " + extra,
         "extra_mem_bot = " + extra,
         "font_mem_size = 8000000",
+        "font_max = 9000",
         "pool_size = 10000000",
         "buf_size = 5000000",
         "hash_extra = 2000000",
