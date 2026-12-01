@@ -20,7 +20,7 @@ import { PdfLocation, SourceLocation } from './text-mapper.js';
  */
 export type { PdfLocation, SourceLocation } from './text-mapper.js';
 export interface SynctexNode {
-    type: 'hbox' | 'vbox' | 'kern' | 'glue' | 'math' | 'void_vbox' | 'void_hbox';
+    type: 'hbox' | 'vbox' | 'kern' | 'glue' | 'math' | 'rule' | 'void_vbox' | 'void_hbox';
     input: number;
     line: number;
     column: number;

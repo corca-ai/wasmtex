@@ -41,7 +41,7 @@ export function synctexSourceLocation(data: SynctexData, node: SynctexNode): Syn
 }
 
 function nodeRegion(node: SynctexNode): PdfLocation {
-  const box = ['hbox', 'vbox', 'void_hbox', 'void_vbox'].includes(node.type)
+  const box = ['hbox', 'vbox', 'void_hbox', 'void_vbox', 'rule'].includes(node.type)
   // A kern is recorded after its signed move. Other leaves are vertical
   // markers in their parent's height band; parentless leaves remain points.
   const otherX = box ? node.h + node.width : node.type === 'kern' ? node.h - node.width : node.h
