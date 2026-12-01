@@ -30,7 +30,7 @@ import {
 import type { PdfLocation, SourceLocation } from './text-mapper'
 
 export interface SynctexNode {
-  type: 'hbox' | 'vbox' | 'kern' | 'glue' | 'math' | 'void_vbox' | 'void_hbox'
+  type: 'hbox' | 'vbox' | 'kern' | 'glue' | 'math' | 'rule' | 'void_vbox' | 'void_hbox'
   input: number
   line: number
   column: number
@@ -142,7 +142,7 @@ function parseTagLineColumn(s: string): [number, number, number, string] {
  * Parse the coordinate portion "h,v:W,H,D" or "h,v" from a synctex record.
  * Returns [h, v, W, H, D] (W/H/D default to 0 if absent).
  */
-function parseCoords(s: string): [number, number, number, number, number] {
+function parseCoords(s: string, lastV: number): [number, number, number, number, number] {
   const colonIdx = s.indexOf(':')
   let hvPart: string
   let whdPart: string | null
@@ -157,7 +157,9 @@ function parseCoords(s: string): [number, number, number, number, number] {
 
   const hvParts = hvPart.split(',')
   const h = parseInt(hvParts[0] ?? '0', 10)
-  const v = parseInt(hvParts[1] ?? '0', 10)
+  // SyncTeX's compact record encoding reuses the last decoded vertical value.
+  // This is independent of gzip compression and spans node kinds and pages.
+  const v = hvParts[1] === '=' ? lastV : parseInt(hvParts[1] ?? '0', 10)
 
   if (!whdPart) return [h, v, 0, 0, 0]
 
@@ -206,6 +208,7 @@ const NODE_PREFIXES: Record<string, NodeType> = {
   k: 'kern',
   g: 'glue',
   $: 'math',
+  r: 'rule',
 }
 
 /**
@@ -251,6 +254,9 @@ function hOrderedDistance(x: number, node: SynctexNode): number {
  * Reference: _synctex_point_node_distance_v2 + _synctex_distance_to_box_v2.
  */
 function pointNodeDistance(x: number, y: number, node: SynctexNode): number {
+  // The reference excludes rules from the generic nearest-node fallback.
+  // They remain eligible for horizontal bracketing inside their parent box.
+  if (node.type === 'rule') return Infinity
   let minH: number
   let maxH: number
   let minV: number
@@ -424,6 +430,8 @@ export class SynctexParser {
     let offset = 0
     let records = 0
     let currentPage = 0
+    // Reference _synctex_scan_content initializes lastv once, not at each sheet.
+    let lastV = -1
     let inContent = false
     const stack: SynctexNode[] = []
 
@@ -509,7 +517,8 @@ export class SynctexParser {
       const [tag, sourceLine, column, coordStr] = parseTagLineColumn(content)
       if (!coordStr && sourceLine === 0) continue
 
-      const [h, v, W, H, D] = parseCoords(coordStr)
+      const [h, v, W, H, D] = parseCoords(coordStr, lastV)
+      if (Number.isFinite(v)) lastV = v
       const unit = result.unit
       const mag = result.magnification
 
@@ -519,8 +528,8 @@ export class SynctexParser {
         line: sourceLine,
         column,
         page: currentPage,
-        h: spToPdfPt(h + result.xOffset, unit, mag),
-        v: spToPdfPt(v + result.yOffset, unit, mag),
+        h: spToPdfPt(h, unit, mag) + spToPdfPt(result.xOffset, unit, 1000),
+        v: spToPdfPt(v, unit, mag) + spToPdfPt(result.yOffset, unit, 1000),
         // Kern widths are signed (a negative kern moves left); the geometry
         // consumers (hOrderedDistance/pointNodeDistance) handle the sign, so we must
         // NOT abs() it away here. Box widths are ≥0, so this stays a no-op for them.

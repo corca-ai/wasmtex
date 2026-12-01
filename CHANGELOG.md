@@ -28,6 +28,9 @@ breaking changes are called out under **Changed** with a ⚠️ marker.
 
 ### Fixed
 
+- Decode repeated SyncTeX vertical coordinates (`=`), retain rule records and
+  apply header offsets independently of magnification (#250).
+
 - Match TeX Live internal font limits in pdfTeX/XeTeX and string limits in
   BibTeX/BibTeX8, avoiding failed font loads and truncated bibliography entries (#249).
 

@@ -32,6 +32,14 @@ startup or copying the tree across threads. `parseText(text)` remains fully
 synchronous. Retire a stale parse with its signal and fence publication against
 the displayed PDF revision.
 
+The parser accepts plain or gzipped records, including compact `,=` vertical
+coordinates emitted with `-synctex=9` or `15`. Repeated coordinates retain the
+last decoded vertical value across records and pages. Header offsets use `Unit`
+without the coordinate magnification. Rule (`r`) records remain leaf nodes with
+their dimensions and source index; they are eligible for parent-box bracketing
+but excluded from the reference nearest-node distance fallback. Their geometry
+is compiler evidence, not proof of a rendered glyph or table cell.
+
 `parser.forwardLookup(data, file, line)` returns the primary PDF region for
 hosts that paint one marker. Use `forwardLookupAll(data, file, line)` to preserve
 every distinct region. A single source line can map to separated boxes, such as the
@@ -53,7 +61,7 @@ The built-in viewer paints all returned regions.
 `null`. `source` includes the normalized input file, 1-based line, and an optional
 positive engine column. `region` is the selected node's geometry; `container` is
 the local search box, or `null` for a page-wide fallback. `nodeType` identifies
-boxes, kerns and markers. `method` records the search route (`bracket`,
+boxes, kerns, rules and markers. `method` records the search route (`bracket`,
 `container`, `nearest-child` or `nearest-node`). The result contains no tree
 references and can be serialized.
 
