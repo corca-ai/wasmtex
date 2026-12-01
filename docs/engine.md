@@ -69,6 +69,13 @@ truncated by the compiled-in defaults. These controller settings apply when
 loading existing formats as well as on repeated runs; adopting them requires
 the corresponding engine assets, independently of the SDK package.
 
+The capacity settings ship in engine releases
+[2025-c4f4b4aab22c9cd3](https://github.com/corca-ai/wasmtex/releases/tag/engine-2025-c4f4b4aab22c9cd3)
+and [2026-e70bd014ab144891](https://github.com/corca-ai/wasmtex/releases/tag/engine-2026-e70bd014ab144891).
+They retain the existing annual formats and mirrors. Previously rejected font
+loads and truncated bibliography entries recover; unaffected output is qualified
+separately from those intentional corrections.
+
 ## Shared immutable file storage
 
 pdfTeX and XeTeX format installation and dvipdfmx font aliases borrow one owned byte buffer for

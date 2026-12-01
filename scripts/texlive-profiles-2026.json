@@ -1,10 +1,10 @@
 {
   "schemaVersion": 3,
   "texliveYear": "2026",
-  "distributionProfileId": "2026-20260826-f5d9443",
+  "distributionProfileId": "2026-20260826-e70bd01",
   "discovery": {
     "name": "2026-latest",
-    "profileId": "2026-20260826-f5d9443",
+    "profileId": "2026-20260826-e70bd01",
     "frozenAtFinal": false
   },
   "profiles": [
@@ -974,6 +974,47 @@
           "bibtex8": 42000925312,
           "makeindex": 42000931105,
           "xetex": 42000916012,
+          "luahbtex": 42000920633,
+          "metafont": 42000936556
+        }
+      },
+      "qualification": {
+        "browserGoldens": 7,
+        "nodeBrowserParity": 7,
+        "representativeEngines": [
+          "pdflatex",
+          "xelatex",
+          "lualatex"
+        ]
+      }
+    },
+    {
+      "id": "2026-20260826-e70bd01",
+      "label": "TeX Live 2026 latest (2026-08-26, engine e70bd01)",
+      "snapshot": "2026-08-26",
+      "snapshotDate": "2026-08-26",
+      "mirror": {
+        "revision": "2026-d26706764b740276",
+        "provenanceSha256": "4ea93f54f4a12530ecf1565b03f6d223ce3434a28c4e3e5c705930e957ff9451",
+        "url": "https://texlive.corca.ai/snapshots/2026-d26706764b740276/2026/",
+        "objects": 177317
+      },
+      "engine": {
+        "releaseId": "2026-e70bd014ab144891",
+        "tag": "engine-2026-e70bd014ab144891",
+        "sourceRevisions": [
+          "0dddc924cc6e69bd2a4b4630e02efe414f84515e",
+          "4a149249975a5d0b50781730d116f9175ec5455f",
+          "a97db8a62ed86b118bcfcc8784b7752aa8e988ac",
+          "c8b5f0d1c50d67e917a150b1334ab5ff03d8ae96",
+          "fe6dadb84af8881c5c685b528d39d9d3e38e9743"
+        ],
+        "correspondingSourceSha256": "1770915e5ed74cfe8b1b7a32f12ba76e02bd60bb47673fbb806aa2adc6ef1818",
+        "buildRuns": {
+          "pdftex-bibtex": 46555545499,
+          "bibtex8": 46555204383,
+          "makeindex": 42000931105,
+          "xetex": 46555553003,
           "luahbtex": 42000920633,
           "metafont": 42000936556
         }
