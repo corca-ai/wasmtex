@@ -182,10 +182,35 @@ paint ownership after both page acquisition and indexing. The same native
 browser sequence and the focused asynchronous mapper unit fail before and pass
 after this correction. This is separate from the load-admission TLA+ model.
 
+The subsequent canvas-lifetime regression against `6ef6be6` kept all 32 old
+canvases after replacing a 32-page PDF with one page: 139,594,752 RGBA pixel
+bytes (133.1 MiB) remained reachable after forced GC. A paint finishing after
+viewer destruction also returned one canvas to the retired viewer's pool.
+The pool now retains at most two canvases and 16 MiB of pixels; surplus,
+failed and retired canvases release their backing dimensions. The same
+32-to-one sequence retains 8,724,672 bytes (8.3 MiB), and destruction releases
+all of them. The oversized-page and delayed-paint controls also pass. These
+are actual Chromium 145 canvas dimensions/reachability, not RSS or GPU memory.
+
+After re-expansion, all 32 full-page RGBA SHA-256 hashes match the baseline.
+Twelve repeated 32-to-one-to-32 cycles on macOS had essentially equal mean
+combined times after two warmup cycles (274.97 versus 274.98 ms). Releasing
+pixels adds work when shrinking (median 6.3 versus 9.1 ms); this small local
+comparison is not a universal latency guarantee. The browser regression uses
+real PDF.js workers and requires both count/byte limits and final cleanup.
+
+A diagnostic copy of the viewer model widened both document requests and
+scale changes from two to five. All 10,974 reachable states satisfy the same
+ownership invariants and weak-fair settling property. This remains a bounded
+load/paint-admission model, separate from the canvas lifetime tests.
+
 Consumer-policy book comparisons also preserve PDF/auxiliary/diagnostic output
 and retained limits at one checkpoint/64 MiB and 32 checkpoints/256 MiB. These
 local runs had concurrent qualification workloads and are correctness/bounds
 evidence only; they are not additional timing claims.
+The 2026 Firefox 146 comparison extends the book workload to 20 edits: all 21
+states preserve output and peak at the same 116,311,052 retained bytes and 26
+checkpoints in both arms, within the 32-checkpoint/256 MiB host allowance.
 
 Sources without `%` now bypass comment-stripping regexes through the canonical
 helper and private accessible/TikZ scanners. A nine-trial microbenchmark of

@@ -649,7 +649,10 @@ export class PdfViewer {
     this.indexedDoc = null
     this.textMapper.clear()
     this.pageSizes = []
+    const canvases = Array.from(this.pagesContainer.querySelectorAll('canvas'))
     this.pagesContainer.replaceChildren()
+    this.pageRenderer.recycle(canvases)
+    this.pageRenderer.destroy()
     this.controlsEl.remove()
     this.loadingOverlay?.remove()
     this.loadingOverlay = null

@@ -236,6 +236,11 @@ Scale changes repaint the displayed document while a new PDF loads. They do not
 cancel that pending document: it is adopted at the latest scale. A newer PDF
 request or viewer destruction still supersedes the older load.
 
+Offscreen canvas reuse retains at most two canvases and 16 MiB of RGBA pixels.
+Shrinking a document releases surplus pixel stores; displayed pages remain
+rendered normally. `destroy()` releases the pool and prevents late paints from
+repopulating it. This bounds cached pixels, not total browser/GPU memory.
+
 | Method | Description |
 |--------|-------------|
 | `setScale(scale: number): void` | Set the absolute zoom level (clamped to 0.25–5). |
@@ -246,6 +251,7 @@ request or viewer destruction still supersedes the older load.
 | `setSynctexData(data): void` | Provide parsed SyncTeX data for precise PDF↔source sync. |
 | `getLastPdf(): Uint8Array \| null` | Get the last rendered PDF bytes (for download). |
 | `forwardSearch(file, line): void` | Highlight a source location in the PDF. |
+| `destroy(): void` | Retire the viewer, release its document and canvas pool, and invalidate pending work. Safe to repeat. |
 
 ### Example: fit-to-width + hide toolbar
 
