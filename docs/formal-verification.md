@@ -63,6 +63,33 @@ and compare actual sparse capture and immutable block sharing against a scalar
 byte oracle through edits, reversion and memory growth. Annual output and browser
 qualification remain required before publishing a changed controller.
 
+## Auxiliary initial snapshots
+
+[`HeapPrefix.lean`](../verification/checkpoints/HeapPrefix.lean) models the
+auxiliary engine's initial memory as 64-byte blocks. It proves the four-load
+128-bit OR predicate, termination by structural recursion, the captured/omitted
+partition, and exact reconstruction by appending zero blocks. The restore theorem
+also preserves the controllers' rule that later-grown memory is cleared.
+
+The small read-only [`heap-prefix.wat`](../wasm-build/heap-prefix.wat) scanner
+implements that backwards walk. Its SIMD bitwise operations follow the
+[WebAssembly specification](https://webassembly.github.io/spec/core/exec/instructions.html).
+The JS wrapper accepts only aligned extents below 2 GiB, captures an independent
+copy of the retained prefix, and falls back to the original full copy if SIMD
+compilation/instantiation fails. It changes no working capacity or native ABI.
+`npm run check:heap-prefix` rebuilds the embedded 125-byte module with pinned
+WABT and requires exact binary equality. Its source and generated controller
+belong to the engine's corresponding-source archive.
+
+The theorem models blocks and their loop decisions; it is not a formal
+WebAssembly interpreter or compiler-correctness proof. Standard vector-load
+semantics, non-shared memory and synchronous capture remain assumptions. Actual
+WASM tests exercise every bit of every lane in boundary/interior blocks, all-zero
+memory, independent capture, grown-memory reset and unsupported-SIMD fallback.
+Native browser qualification compares bibliography/index output and diagnostics
+across first, repeated, changed, rejected and recovered jobs. These checks connect
+the model to the shipped implementation without claiming verified TeX semantics.
+
 ## Reproduce
 
 Install Lean from the exact `verification/checkpoints/lean-toolchain`, Node 24,
@@ -73,6 +100,7 @@ From this repository, after building the committed SDK:
 
 ```sh
 npm run build:lib
+npm run check:heap-prefix
 node scripts/check-checkpoint-proof.mjs
 TLA2TOOLS_JAR=/path/to/tla2tools.jar node scripts/check-checkpoint-models.mjs
 npx vitest run src/engine/heap-checkpoints.test.ts

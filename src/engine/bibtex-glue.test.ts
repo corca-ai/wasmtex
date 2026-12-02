@@ -50,6 +50,7 @@ describe('published BibTeX worker controller (#152)', () => {
     () => {
       expect(readFileSync(PUBLISHED_2025, 'utf8')).toBe(
         readFileSync(join(ROOT, 'wasm-build', 'asset-download.js'), 'utf8') +
+          readFileSync(join(ROOT, 'wasm-build', 'heap-prefix.js'), 'utf8') +
           readFileSync(CONTROLLER, 'utf8'),
       )
     },
