@@ -1,10 +1,11 @@
 import { test, expect } from '@playwright/test'
 
 test.setTimeout(120_000)
+const texliveVersion = process.env.TEXLIVE_VERSION === '2026' ? '2026' : '2025'
 
 test.describe('BibTeX Integration', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/')
+    await page.goto(`/?tl=${texliveVersion}`)
     await expect(page.locator('#status')).toHaveText(/Ready/, { timeout: 30_000 })
   })
 
