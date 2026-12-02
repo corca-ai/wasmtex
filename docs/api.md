@@ -35,6 +35,12 @@ new WasmTex(
 )
 ```
 
+The constructor captures top-level configuration values. Nested callbacks and
+configuration objects retain their references. Initial `files` belong to the
+replaceable virtual filesystem, so configuration does not retain obsolete
+binary buffers after `setFile()`, deletion or project replacement. Other host
+references, active workers or viewers can still retain their own inputs.
+
 ## Styling
 
 `WasmTex` does not inject its stylesheet from the JavaScript entry.

@@ -131,7 +131,7 @@ export class WasmTex {
 
   private mainFile: string
 
-  private opts: WasmTexOptions
+  private opts: Omit<WasmTexOptions, 'files'>
 
   private assetBaseUrl: string
 
@@ -262,7 +262,8 @@ export class WasmTex {
     previewContainer: EditorContainerInput,
     options: WasmTexOptions = {},
   ) {
-    this.opts = options
+    const { files, ...configuration } = options
+    this.opts = configuration
 
     this.externalEditor = !!this.opts.editor
 
@@ -312,10 +313,10 @@ export class WasmTex {
       this.incremental = new IncrementalCompiler(this.engine, { mainFile: this.mainFile })
     }
 
-    if (this.opts.files) {
+    if (files) {
       this.fs = new VirtualFS({ empty: true })
 
-      for (const [path, content] of Object.entries(this.opts.files)) {
+      for (const [path, content] of Object.entries(files)) {
         this.fs.writeFile(path, content)
       }
     } else {

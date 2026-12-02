@@ -184,6 +184,10 @@ jobs:
         env:
           TEXLIVE_VERSION: ${{ matrix.year }}
 
+      - name: Editor constructor input ownership
+        if: matrix.year == '2026'
+        run: npx playwright test e2e/editor-input-retention.spec.ts --workers=1
+
   # The published library bundle (`lib/`) is committed so `github:` installs resolve
   # `exports` without a build step (#146). Rebuild it and fail if it drifts from `src/`,
   # with an actionable message. build:lib needs no engine assets, so this is a fast,
