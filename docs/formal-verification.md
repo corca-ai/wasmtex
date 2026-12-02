@@ -48,6 +48,21 @@ hash-collision admission and stale completion after invalidation, respectively.
 The corrected configuration exhausts its reachable finite state graph. This is
 bounded model checking, not an unbounded proof of the JavaScript lifecycle.
 
+## Exact checkpoint memory comparisons
+
+[`WordBatch.lean`](../verification/checkpoints/WordBatch.lean) proves the two
+eight-word predicates in the pdfTeX checkpoint controller: OR is zero exactly
+when every word is zero, and OR of pairwise XOR is zero exactly when every pair
+is equal. The statements quantify over every 32-bit pattern, including patterns
+that would represent floating-point NaNs or negative zero. JavaScript bitwise
+operators on `Int32Array` values implement these same bit-vector operations.
+
+This is a proof of the predicates, not of the scanner loop, memory ownership,
+or the whole engine. Worker tests cover a changed bit at every block position,
+and compare actual sparse capture and immutable block sharing against a scalar
+byte oracle through edits, reversion and memory growth. Annual output and browser
+qualification remain required before publishing a changed controller.
+
 ## Reproduce
 
 Install Lean from the exact `verification/checkpoints/lean-toolchain`, Node 24,

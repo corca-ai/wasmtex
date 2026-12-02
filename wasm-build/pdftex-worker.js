@@ -1936,14 +1936,31 @@ function hcSparseImage() {
         var end = Math.min(src.length, at + 4096);
         var words = new Int32Array(src.buffer, at, (end-at) >> 2);
         var nonzero = false;
-        for (var j = 0; j < words.length; j++) if (words[j]) { nonzero = true; break; }
+        // OR is zero exactly when every 32-bit word is zero. Batch the scan to
+        // reduce loop/bounds overhead across the large untouched heap suffix.
+        // verification/checkpoints/WordBatch.lean proves the bitwise predicates.
+        var j = 0;
+        for (; j + 8 <= words.length; j += 8) {
+            if (words[j] | words[j+1] | words[j+2] | words[j+3] |
+                words[j+4] | words[j+5] | words[j+6] | words[j+7]) { nonzero = true; break; }
+        }
+        if (!nonzero) for (; j < words.length; j++) if (words[j]) { nonzero = true; break; }
         if (!nonzero) continue;
         var data = null, values = candidates[at] || [];
         for (var c = 0; c < values.length; c++) {
             if (values[c].length !== end-at) continue;
             var prior = new Int32Array(values[c].buffer, values[c].byteOffset, words.length);
             var equal = true;
-            for (var k = 0; k < words.length; k++) if (prior[k] !== words[k]) { equal = false; break; }
+            // XOR followed by OR preserves exact equality, including all NaN and
+            // signed-zero bit patterns. No floating-point comparison is used.
+            var k = 0;
+            for (; k + 8 <= words.length; k += 8) {
+                if ((prior[k] ^ words[k]) | (prior[k+1] ^ words[k+1]) |
+                    (prior[k+2] ^ words[k+2]) | (prior[k+3] ^ words[k+3]) |
+                    (prior[k+4] ^ words[k+4]) | (prior[k+5] ^ words[k+5]) |
+                    (prior[k+6] ^ words[k+6]) | (prior[k+7] ^ words[k+7])) { equal = false; break; }
+            }
+            if (equal) for (; k < words.length; k++) if (prior[k] !== words[k]) { equal = false; break; }
             if (equal) { data = values[c]; break; }
         }
         kept.push({at:at,data:data || src.slice(at,end)});
