@@ -18,7 +18,8 @@ permissions:
   actions: read
 jobs:
   qualify:
-    runs-on: ubuntu-latest
+    # Match the Playwright-supported browser runners used by the release gates.
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       TEXLIVE_YEAR: ${{ inputs.texlive_year }}
