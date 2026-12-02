@@ -38,7 +38,7 @@ self.texlive_endpoint = "";
 self.mainfile = "main";
 
 function dumpHeapMemory() {
-  return new Uint8Array(wasmMemory.buffer).slice();
+  return self.wasmtexHeapPrefix(wasmMemory);
 }
 
 function restoreHeapMemory() {

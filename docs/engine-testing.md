@@ -195,6 +195,22 @@ NODE_COMPILE_SMOKE=1 npx vitest run src/engine/node-compile.smoke.test.ts
 CROSS_HOST_PARITY=1 npx vitest run src/engine/cross-host-parity.smoke.test.ts
 ```
 
+The manual *Checkpoint memory qualification* workflow accepts an exact baseline
+catalog commit and candidate pdfTeX/BibTeX, BibTeX8 and makeindex build runs. It
+assembles and verifies both annual trees, compares the reused format bytes,
+runs Node/browser output and lifecycle suites, alternates book edits, and samples
+browser RSS in separate runs. Artifacts retain the exact inputs and reports.
+Run each affected annual line; a successful run does not publish an engine.
+
+For an auxiliary-only investigation, `scripts/qualify-auxiliary-memory.mjs`
+accepts `--baseline` and `--candidate` annual asset directories, `--year`,
+`--texlive-url`, `--browser chromium|webkit|firefox`, `--repetitions` and `--out`.
+It checks native bibliography/index outputs and diagnostics through repeated,
+changed, rejected and recovered jobs. It records initial snapshot bytes
+separately from working memory capacity. Timings use local assets and prepared
+mirror responses in fresh contexts within one browser process; code caching
+can survive context recreation. This is not cold-browser or physical-RSS evidence.
+
 For the Unicode initialization-heap optimization, stage baseline and candidate
 asset trees separately, retaining identical WASM, generated JS, and base formats.
 For pdfTeX controller-only test staging, concatenate `shared-file.js`,

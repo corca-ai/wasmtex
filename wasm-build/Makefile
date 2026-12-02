@@ -605,7 +605,7 @@ bibtex-wasm-compile: bibtex-wasm-prep
 	@if grep -E 'libpplib|pp(doc|dict|array|stream|ref|xref)_' $(DIST)/wasmtex-bibtex.map; then \
 		echo "ERROR: forbidden pplib archive or symbol remains in the BibTeX link map" >&2; exit 1; \
 	fi
-	cat /src/asset-download.js $(BIBTEX_WORKER) > $(DIST)/wasmtex-bibtex.worker.js
+	cat /src/asset-download.js /src/heap-prefix.js $(BIBTEX_WORKER) > $(DIST)/wasmtex-bibtex.worker.js
 	@echo "BibTeX WASM compilation complete."
 
 # =============================================================================

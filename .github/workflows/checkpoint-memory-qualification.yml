@@ -1,0 +1,110 @@
+name: Checkpoint memory qualification
+on:
+  workflow_dispatch:
+    inputs:
+      texlive_year:
+        type: choice
+        options: ['2025', '2026']
+        required: true
+      baseline_ref:
+        description: Exact baseline release-catalog commit
+        type: string
+        required: true
+      pdftex_run: { type: string, required: true }
+      bibtex8_run: { type: string, required: true }
+      makeindex_run: { type: string, required: true }
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TEXLIVE_YEAR: ${{ inputs.texlive_year }}
+      TEXLIVE_VERSION: ${{ inputs.texlive_year }}
+      WASMTEX_SMOKE_TEXLIVE_VERSION: ${{ inputs.texlive_year }}
+      BASELINE_REF: ${{ inputs.baseline_ref }}
+      PDFTEX_RUN: ${{ inputs.pdftex_run }}
+      BIBTEX8_RUN: ${{ inputs.bibtex8_run }}
+      MAKEINDEX_RUN: ${{ inputs.makeindex_run }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Select exact baseline components
+        shell: bash
+        run: |
+          [[ "$BASELINE_REF" =~ ^[a-f0-9]{40}$ ]]
+          git fetch origin "$BASELINE_REF"
+          git show "$BASELINE_REF:scripts/engine-release-components.json" > scripts/engine-release-components.json
+          git show "$BASELINE_REF:public/wasmtex/$TEXLIVE_YEAR/LICENSE-MANIFEST.json" > "public/wasmtex/$TEXLIVE_YEAR/LICENSE-MANIFEST.json"
+          mirror=$(jq -r --arg year "$TEXLIVE_YEAR" '.years[$year].mirror.url' scripts/engine-release-components.json)
+          echo "TEXLIVE_URL=$mirror" >> "$GITHUB_ENV"
+          echo "WASMTEX_SMOKE_TEXLIVE_URL=$mirror" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/download-engine-release
+        with:
+          texlive-year: ${{ env.TEXLIVE_YEAR }}
+          destination: public/wasmtex/${{ env.TEXLIVE_YEAR }}
+          github-token: ${{ github.token }}
+      - name: Verify baseline and prepare candidate metadata
+        run: |
+          node scripts/gen-asset-manifest.mjs "$TEXLIVE_YEAR" --release
+          mkdir -p baseline/wasmtex
+          mv "public/wasmtex/$TEXLIVE_YEAR" "baseline/wasmtex/$TEXLIVE_YEAR"
+          git restore scripts/engine-release-components.json "public/wasmtex/$TEXLIVE_YEAR/LICENSE-MANIFEST.json"
+          node scripts/prepare-engine-source-candidate.mjs
+      - uses: ./.github/actions/download-engine-release
+        with:
+          texlive-year: ${{ env.TEXLIVE_YEAR }}
+          destination: public/wasmtex/${{ env.TEXLIVE_YEAR }}
+          github-token: ${{ github.token }}
+      - name: Verify candidate composition and original formats
+        run: |
+          node scripts/gen-asset-manifest.mjs "$TEXLIVE_YEAR"
+          node scripts/check-release-notices.mjs --assets "public/wasmtex/$TEXLIVE_YEAR"
+          for file in "baseline/wasmtex/$TEXLIVE_YEAR/"*.fmt*; do
+            cmp "$file" "public/wasmtex/$TEXLIVE_YEAR/$(basename "$file")"
+          done
+      - uses: ./.github/actions/install-chromium
+      - run: npx playwright install --with-deps webkit
+      - name: Node parity and root/nested output
+        run: |
+          mkdir -p report
+          NODE_COMPILE_SMOKE=1 CROSS_HOST_PARITY=1 npx vitest run src/engine/node-compile.smoke.test.ts src/engine/cross-host-parity.smoke.test.ts
+          node scripts/check-output-preservation.mjs --baseline "baseline/wasmtex/$TEXLIVE_YEAR" --candidate "public/wasmtex/$TEXLIVE_YEAR" --texlive-url "$TEXLIVE_URL" --texlive-version "$TEXLIVE_YEAR" --engine pdflatex --report report/output-preservation.json
+      - name: Browser output and incremental lifecycle
+        run: npx playwright test golden-output bibtex makeindex heap-checkpoints checkpoint-source-proof checkpoint-output-collision early-page-preview nested-output page-preview-fork tikz-multifile-checkpoint tikz-discovery-checkpoint --workers=1
+      - name: Native auxiliary output and isolated timing
+        run: |
+          for browser in chromium webkit; do
+            node scripts/qualify-auxiliary-memory.mjs --baseline "baseline/wasmtex/$TEXLIVE_YEAR" --candidate "public/wasmtex/$TEXLIVE_YEAR" --texlive-url "$TEXLIVE_URL" --year "$TEXLIVE_YEAR" --browser "$browser" --repetitions 7 --out "report/auxiliary-$browser.json"
+          done
+      - name: Alternating book edit timing and exact output
+        shell: bash
+        run: |
+          common=(--texlive-url "$TEXLIVE_URL" --chapters 24 --sections 24 --checkpoints 16 --checkpoint-mib 192 --repetitions 5 --bib)
+          index=0
+          reports=()
+          for assets in baseline public public baseline; do
+            node scripts/bench-book-edits.mjs --assets "$assets" "${common[@]}" --out "report/book-$index"
+            reports+=("report/book-$index/report.json")
+            index=$((index + 1))
+          done
+          node scripts/compare-book-edits.mjs "${reports[@]}"
+      - name: Separate browser RSS samples
+        run: |
+          for assets in baseline public; do
+            node scripts/sample-browser-rss.mjs --out "report/rss-$assets.json" -- node scripts/bench-book-edits.mjs --assets "$assets" --texlive-url "$TEXLIVE_URL" --chapters 24 --sections 24 --checkpoints 16 --checkpoint-mib 192 --repetitions 1 --bib --out "report/memory-book-$assets"
+          done
+          node scripts/compare-book-edits.mjs report/memory-book-baseline/report.json report/memory-book-public/report.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: checkpoint-memory-${{ inputs.texlive_year }}
+          path: |
+            report/
+            test-results/
+            public/wasmtex/${{ inputs.texlive_year }}/manifest.json
+          retention-days: 90
