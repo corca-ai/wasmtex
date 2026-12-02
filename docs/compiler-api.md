@@ -594,6 +594,9 @@ initialization. An input edit during `init()` also rejects initialization with
 `AbortError`; retry `init()` with the current inputs.
 
 `setFile()` remains synchronous and allowed during compilation or preparation.
+An explicit write resynchronizes the path to sibling workers even when the host
+resubmits the same `Uint8Array` object after changing its bytes. Mutation alone,
+without `setFile()`, is not a file-change notification.
 A file write, a changed `setMainFile()`, `loadProject()`, or `dispose()` invalidates
 that run: its promise rejects with `AbortError`, and late engine/backend results
 cannot publish output, auxiliary files, dependency manifests, completion evidence,

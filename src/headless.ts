@@ -1526,8 +1526,9 @@ export class WasmTexCompiler {
     if (path !== this.mainFile) this.pagePreviewBaseline = null
     this.invalidateOperation()
     // A host may reuse a Uint8Array after changing its bytes. Its identity is
-    // not evidence that the export worker still contains the current input.
+    // not evidence that sibling workers still contain the current input.
     this.exportSynced.delete(path)
+    this.tikzPool?.forgetSyncedFile(path)
     if (this.preparedEps.has(path) || this.preparedEpsHasOutput(path)) this.retireEngines()
     this.projectIndex.invalidateCompletionSnapshot()
     const existed = !!this.fs.getFile(path)
