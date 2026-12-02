@@ -86,6 +86,7 @@ const BABEL_LANGS: Readonly<Record<string, string>> = {
 /** Drop `%` comments (a `%` preceded by an odd number of backslashes is literal). Written
  *  as a scan, not a regex, so CodeQL's polynomial-regex check has nothing to flag. */
 function stripComments(source: string): string {
+  if (!source.includes('%')) return source
   const lines = source.split('\n')
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!

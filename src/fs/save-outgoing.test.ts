@@ -22,4 +22,12 @@ describe('saveOutgoingFile', () => {
     expect(wrote).toBe(true)
     expect(fs.getFile('a.tex')?.content).toBe('new')
   })
+
+  it('does not replace a binary preview with the hidden text model', () => {
+    const fs = new VirtualFS({ empty: true })
+    const asset = new Uint8Array([0, 255, 128, 7])
+    fs.writeFile('asset.bin', asset)
+    expect(saveOutgoingFile(fs, 'asset.bin', 'hidden source')).toBe(false)
+    expect(fs.getFile('asset.bin')?.content).toBe(asset)
+  })
 })

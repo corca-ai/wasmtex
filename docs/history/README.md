@@ -7,6 +7,7 @@ level up, starting with the [documentation index](../README.md).
 
 | Record | Scope | Current guide |
 | --- | --- | --- |
+| [Sparse checkpoint search and sibling ownership](checkpoint-simd-2026-12.md) | SIMD page/reset proofs, annual output and Linux RSS, WebKit tradeoffs, stale sibling regressions and input retention. | [Compile performance](../compile-performance.md) |
 | [Exact cached and rerun state](state-evidence-2026-12.md) | Three native hash-collision regressions, persistent import compatibility and bounded rerun termination. | [Engine runtime](../engine.md) |
 | [Checkpoint scanning and auxiliary snapshots](checkpoint-memory-2026-12.md) | Exact predicates and restore proofs, annual native/browser output, initialization, book-edit and memory costs. | [Compile performance](../compile-performance.md) |
 | [Checkpoint source proofs](checkpoint-proof-2026-12.md) | Collision and delayed-response regressions, Lean/TLC checks, SDK validation cost and book output comparison. | [Formal verification](../formal-verification.md) |

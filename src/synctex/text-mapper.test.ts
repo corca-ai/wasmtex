@@ -98,6 +98,31 @@ describe('TextMapper', () => {
     expect(mapper.lookup(1, 140, 100)).toBeNull()
   })
 
+  it('does not restore an old page after its pending text extraction was cleared', async () => {
+    const mapper = new TextMapper()
+    mapper.setSources([
+      ['old.tex', 'Hello World'],
+      ['new.tex', 'Current document'],
+    ])
+    let release!: (value: Awaited<ReturnType<TextMapperPage['getTextContent']>>) => void
+    const old = mockPage([HELLO_WORLD_ITEM])
+    const previous = mapper.indexPage(
+      {
+        ...old,
+        getTextContent: () =>
+          new Promise((resolve) => {
+            release = resolve
+          }),
+      },
+      1,
+    )
+    mapper.clear()
+    await indexItems(mapper, [{ ...HELLO_WORLD_ITEM, str: 'Current document' }])
+    release(await old.getTextContent())
+    await previous
+    expect(mapper.lookup(1, 140, 100)).toEqual({ file: 'new.tex', line: 1 })
+  })
+
   it('drops stale source files when the source set is replaced', async () => {
     const mapper = new TextMapper()
     mapper.setSources([['stale.tex', 'Hello World']])

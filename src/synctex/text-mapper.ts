@@ -43,6 +43,7 @@ interface TextBlock {
 export class TextMapper {
   private pageBlocks: Map<number, TextBlock[]> = new Map()
   private sourceLines: Map<string, string[]> = new Map()
+  private indexGeneration = 0
 
   /** Register source file content for matching */
   setSource(file: string, content: string): void {
@@ -63,7 +64,9 @@ export class TextMapper {
 
   /** Extract text blocks from a PDF page */
   async indexPage(page: TextMapperPage, pageNum: number): Promise<void> {
+    const generation = this.indexGeneration
     const textContent = await page.getTextContent()
+    if (generation !== this.indexGeneration) return
     const viewport = page.getViewport({ scale: 1.0 })
     const blocks: TextBlock[] = []
 
@@ -136,8 +139,9 @@ export class TextMapper {
     return { page: best.page, x: b.x, y: b.y, width: b.width, height: b.height }
   }
 
-  /** Clear all indexed data */
+  /** Clear indexed pages, including text extraction still awaiting a renderer. */
   clear(): void {
+    this.indexGeneration++
     this.pageBlocks.clear()
   }
 

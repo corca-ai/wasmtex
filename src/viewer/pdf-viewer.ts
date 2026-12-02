@@ -47,14 +47,16 @@ export function configurePdfjsWorker(): void {
 
 export class PdfViewer {
   private container: HTMLElement
+  private destroyed = false
   private pdfDoc: pdfjsLib.PDFDocumentProxy | null = null
   private currentPage = 1
   private scale = 1.5
   /** Scale at which the pages currently in the DOM were rendered — lets swapPages rescale
    *  the in-page scroll offset across a zoom so the view doesn't jump within the page. */
   private renderedScale = 1.5
-  /** Single source of truth for which render is current; gates overlapping async renders. */
-  private readonly gate = new RenderGate()
+  /** New PDF requests supersede loads; changing scale only supersedes paints. */
+  private readonly loadGate = new RenderGate()
+  private readonly paintGate = new RenderGate()
   private textMapper = new TextMapper()
   private synctexData: SynctexData | null = null
   private synctexParser = new SynctexParser()
@@ -85,11 +87,13 @@ export class PdfViewer {
 
   /** Register callback for inverse search (Cmd/Ctrl+click on PDF → source location) */
   setInverseSearchHandler(handler: (loc: SourceLocation) => void): void {
+    if (this.destroyed) return
     this.onInverseSearch = handler
   }
 
   /** Set source content for text-based inverse search (fallback) */
   setSourceContent(file: string, content: string): void {
+    if (this.destroyed) return
     this.textMapper.setSource(file, content)
   }
 
@@ -98,11 +102,13 @@ export class PdfViewer {
    * Dropping stale entries prevents clicks from jumping to deleted/renamed files.
    */
   setSources(sources: Iterable<readonly [string, string]>): void {
+    if (this.destroyed) return
     this.textMapper.setSources(sources)
   }
 
   /** Set parsed SyncTeX data for precise PDF↔source sync */
   setSynctexData(data: SynctexData | null): void {
+    if (this.destroyed) return
     this.synctexData = data
   }
 
@@ -113,6 +119,7 @@ export class PdfViewer {
 
   /** Set the download button click handler. */
   setDownloadHandler(handler: () => void): void {
+    if (this.destroyed) return
     this.downloadBtn.onclick = handler
   }
 
@@ -170,14 +177,7 @@ export class PdfViewer {
     const zoomLabel = document.createElement('span')
     zoomLabel.className = 'zoom-label'
     zoomLabel.textContent = `${Math.round(this.scale * 100)}%`
-    zoomLabel.ondblclick = () => {
-      this.scale = 1.0
-      this.updateZoomLabel()
-      if (this.pdfDoc) {
-        const generation = this.gate.begin()
-        this.renderAllPages(generation)
-      }
-    }
+    zoomLabel.ondblclick = () => this.setScale(1)
     this.zoomLabel = zoomLabel
 
     const zoomIn = document.createElement('button')
@@ -236,8 +236,11 @@ export class PdfViewer {
   }
 
   async render(pdfData: Uint8Array): Promise<number> {
+    // A host continuation may arrive after teardown. Do not create another
+    // PDF.js document or revive controls after their owner has been retired.
+    if (this.destroyed) return 0
     const start = performance.now()
-    const generation = this.gate.begin()
+    const load = this.loadGate.begin()
 
     const oldDoc = this.pdfDoc
 
@@ -246,11 +249,11 @@ export class PdfViewer {
     // `this.pdfDoc` is never overwritten by — nor left pointing at — a destroyed doc.
     const loaded = await pdfjsLib.getDocument({ data: pdfData.slice(), worker: ensurePdfWorker() })
       .promise
-    if (!this.gate.claim(loaded, generation)) return performance.now() - start
+    if (!this.loadGate.claim(loaded, load)) return performance.now() - start
 
     // Cache intrinsic page width for synchronous fitToWidth()
     const p1 = await loaded.getPage(1)
-    if (!this.gate.claim(loaded, generation)) return performance.now() - start
+    if (!this.loadGate.claim(loaded, load)) return performance.now() - start
 
     // We are the current render: adopt the doc and retire the previous one.
     const doc = loaded
@@ -281,7 +284,7 @@ export class PdfViewer {
       anchorToTop = true
     }
 
-    await this.renderAllPages(generation, anchorToTop)
+    await this.renderAllPages(this.paintGate.begin(), anchorToTop)
     // renderAllPages reindexes the text mapper at the end, so a zoom/setScale that
     // supersedes this render restarts the indexing instead of abandoning it.
 
@@ -309,7 +312,7 @@ export class PdfViewer {
     // Phase 1: Render the current (visible) page to a NEW offscreen canvas.
     // Don't recycle anything yet — old canvases are still visible in the DOM.
     const visiblePage = Math.min(this.currentPage, numPages)
-    if (!this.gate.isCurrent(generation)) return
+    if (!this.paintGate.isCurrent(generation)) return
 
     let firstResult: Awaited<ReturnType<PageRenderer['renderPage']>>
     try {
@@ -318,7 +321,7 @@ export class PdfViewer {
       // pdfDoc destroyed during concurrent render — skip silently
       return
     }
-    if (!this.gate.isCurrent(generation)) {
+    if (!this.paintGate.isCurrent(generation)) {
       // Superseded mid-flight (e.g. a newer zoom/recompile): the freshly-rendered canvas was
       // never put in the DOM, so recycle it back into the pool instead of leaking the slot.
       this.pageRenderer.recycle([firstResult.canvas])
@@ -357,16 +360,18 @@ export class PdfViewer {
     generation: number,
     doc: pdfjsLib.PDFDocumentProxy,
   ): Promise<void> {
-    if (!this.gate.isCurrent(generation)) return
+    if (!this.paintGate.isCurrent(generation)) return
     if (this.indexedDoc === doc) return // already fully indexed for this document
     this.textMapper.clear()
     for (let i = 1; i <= doc.numPages; i++) {
       // A newer render must not interleave another document's pages; leave
       // indexedDoc unset so the superseding render re-indexes from scratch.
-      if (!this.gate.isCurrent(generation)) return
+      if (!this.paintGate.isCurrent(generation)) return
       try {
         const page = await doc.getPage(i)
+        if (!this.paintGate.isCurrent(generation)) return
         await this.textMapper.indexPage(page, i)
+        if (!this.paintGate.isCurrent(generation)) return
       } catch {
         // doc destroyed during a concurrent render (this runs fire-and-forget from
         // zoom/setScale) — abandon indexing; the superseding render reindexes from scratch.
@@ -399,7 +404,7 @@ export class PdfViewer {
 
     for (let i = 1; i <= numPages; i++) {
       if (i === visiblePage) continue
-      if (!this.gate.isCurrent(generation)) return
+      if (!this.paintGate.isCurrent(generation)) return
 
       let result: Awaited<ReturnType<PageRenderer['renderPage']>>
       try {
@@ -408,7 +413,7 @@ export class PdfViewer {
         // pdfDoc destroyed during concurrent render — skip silently
         return
       }
-      if (!this.gate.isCurrent(generation)) {
+      if (!this.paintGate.isCurrent(generation)) {
         // Superseded mid-flight: recycle the unused canvas so the reuse pool isn't depleted.
         this.pageRenderer.recycle([result.canvas])
         return
@@ -543,7 +548,7 @@ export class PdfViewer {
     this.scale = clampScale(scale)
     this.updateZoomLabel()
     if (this.pdfDoc) {
-      const generation = this.gate.begin()
+      const generation = this.paintGate.begin()
       this.renderAllPages(generation)
     }
   }
@@ -559,6 +564,7 @@ export class PdfViewer {
 
   /** Show or hide the toolbar (zoom controls, page info, download button). */
   setToolbarVisible(visible: boolean): void {
+    if (this.destroyed) return
     this.toolbarHidden = !visible
     if (visible) {
       this.container.insertBefore(this.controlsEl, this.pagesContainer)
@@ -571,12 +577,7 @@ export class PdfViewer {
   private zoom(delta: number): void {
     // Same range as setScale/fitToWidth, so the +/- buttons can't snap a fit-to-width
     // scale into a different bound.
-    this.scale = clampScale(this.scale + delta)
-    this.updateZoomLabel()
-    if (this.pdfDoc) {
-      const generation = this.gate.begin()
-      this.renderAllPages(generation)
-    }
+    this.setScale(this.scale + delta)
   }
 
   /** Forward search: highlight a source location in the PDF */
@@ -641,10 +642,13 @@ export class PdfViewer {
 
   /** Tear down the viewer: invalidate any in-flight render, disconnect the page
    *  IntersectionObserver, and destroy the last PDFDocumentProxy so neither leaks
-   *  for the lifetime of the host page. Safe to call more than once. */
+   *  for the lifetime of the host page. Terminal and safe to call more than once. */
   destroy(): void {
+    if (this.destroyed) return
+    this.destroyed = true
     // Supersede any in-flight render so it can't re-adopt a doc or re-observe.
-    this.gate.begin()
+    this.loadGate.begin()
+    this.paintGate.begin()
     if (this.pageObserver) {
       this.pageObserver.disconnect()
       this.pageObserver = null
@@ -655,8 +659,19 @@ export class PdfViewer {
       queueMicrotask(() => doc.destroy())
     }
     this.indexedDoc = null
+    this.textMapper.clear()
+    this.textMapper.setSources([])
+    this.synctexData = null
+    this.onInverseSearch = null
+    this.downloadBtn.onclick = null
+    this.pageVisibility.clear()
     this.pageSizes = []
+    const canvases = Array.from(this.pagesContainer.querySelectorAll('canvas'))
     this.pagesContainer.replaceChildren()
+    // The delegated listener captures this viewer; detach its owner from the host.
+    this.pagesContainer.remove()
+    this.pageRenderer.recycle(canvases)
+    this.pageRenderer.destroy()
     this.controlsEl.remove()
     this.loadingOverlay?.remove()
     this.loadingOverlay = null

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { checkpointEngine, checkpointResult } from './__tests__/heap-checkpoint-engine'
 import * as factory from './engine/compile-engine'
 import { HeapCheckpointCompiler } from './engine/heap-checkpoints'
+import { TikzFigurePool } from './engine/tikz-figure-pool'
 import { WasmTexCompiler } from './headless'
 
 const source = String.raw`\documentclass{article}
@@ -104,7 +105,8 @@ describe('TikZ discovery checkpoint admission', () => {
       tikzExternalization: { mode: 'auto', idleMs: 5000 },
     })
     await compiler.init()
-    const pool = { dispose: vi.fn() }
+    const pool = new TikzFigurePool(() => new WasmTexCompiler(), 1, 'main.tex')
+    vi.spyOn(pool, 'dispose')
     const internals = compiler as unknown as { tikzPool: typeof pool | null }
     internals.tikzPool = pool
     compiler.setFile('main.tex', `% !TEX program = xelatex\n${source}`)

@@ -11,5 +11,8 @@
  * survives. `$1$2` preserves the leading char and the paired backslashes.
  */
 export function stripTexComments(source: string): string {
+  // Most chapter bodies have no comments. Avoid the capture-heavy expression
+  // in that case; absence of '%' makes comment removal exactly the identity.
+  if (!source.includes('%')) return source
   return source.replace(/(^|[^\\])((?:\\\\)*)%.*$/gm, '$1$2')
 }

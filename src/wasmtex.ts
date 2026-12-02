@@ -131,7 +131,7 @@ export class WasmTex {
 
   private mainFile: string
 
-  private opts: WasmTexOptions
+  private opts: Omit<WasmTexOptions, 'files'>
 
   private assetBaseUrl: string
 
@@ -262,7 +262,8 @@ export class WasmTex {
     previewContainer: EditorContainerInput,
     options: WasmTexOptions = {},
   ) {
-    this.opts = options
+    const { files, ...configuration } = options
+    this.opts = configuration
 
     this.externalEditor = !!this.opts.editor
 
@@ -312,10 +313,10 @@ export class WasmTex {
       this.incremental = new IncrementalCompiler(this.engine, { mainFile: this.mainFile })
     }
 
-    if (this.opts.files) {
+    if (files) {
       this.fs = new VirtualFS({ empty: true })
 
-      for (const [path, content] of Object.entries(this.opts.files)) {
+      for (const [path, content] of Object.entries(files)) {
         this.fs.writeFile(path, content)
       }
     } else {
@@ -976,11 +977,7 @@ export class WasmTex {
   /** Export all project files. */
 
   saveProject(): Record<string, string | Uint8Array> {
-    // Save current editor content
-
-    if (this.editor) {
-      this.fs.writeFile(this.currentFile, this.editor.getValue())
-    }
+    this.saveEditorFile()
 
     const result: Record<string, string | Uint8Array> = {}
 
@@ -1456,22 +1453,7 @@ export class WasmTex {
 
     if (!target) return
 
-    // Save current editor content if we were editing text (not previewing binary)
-
-    const wasPreviewingBinary = this.preview?.isVisible() ?? false
-
-    if (this.editor && !wasPreviewingBinary) {
-      const value = this.editor.getValue()
-
-      // Only persist the outgoing buffer if its file still exists — saving a path that was
-      // just deleted (deleting the currently-open file opens mainFile while currentFile is
-      // still the deleted path) would resurrect it in the VFS with stale content.
-      if (saveOutgoingFile(this.fs, this.currentFile, value)) {
-        if (this.currentFile.endsWith('.tex')) {
-          this.updateProjectIndex(this.currentFile, value)
-        }
-      }
-    }
+    this.saveEditorFile()
 
     this.currentFile = path
 
@@ -1519,6 +1501,15 @@ export class WasmTex {
     this.emitOutline()
 
     this.runDiagnostics()
+  }
+
+  /** The selected binary preview never owns the hidden editor's text buffer. */
+  private saveEditorFile(): void {
+    if (!this.editor || this.preview?.isVisible()) return
+    const value = this.editor.getValue()
+    if (saveOutgoingFile(this.fs, this.currentFile, value) && this.currentFile.endsWith('.tex')) {
+      this.updateProjectIndex(this.currentFile, value)
+    }
   }
 
   /** Revoke the object URL backing the current binary preview, if any. */

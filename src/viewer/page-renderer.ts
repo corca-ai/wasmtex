@@ -6,10 +6,23 @@ interface PageRenderResult {
   pageNum: number
 }
 
+const MAX_POOLED_CANVASES = 2
+const MAX_POOLED_PIXEL_BYTES = 16 * 2 ** 20
+
+function pixelBytes(canvas: HTMLCanvasElement): number {
+  return canvas.width * canvas.height * 4
+}
+
+function releasePixels(canvas: HTMLCanvasElement): void {
+  canvas.width = 0
+  canvas.height = 0
+}
+
 /** Renders PDF pages to canvases. Separated from PdfViewer for testability
  *  and to isolate future optimizations (canvas reuse, visible-first, etc.). */
 export class PageRenderer {
   private canvasPool: HTMLCanvasElement[] = []
+  private destroyed = false
 
   /** Render a single page into a wrapper div with canvas.
    *  Reuses canvases from the pool when available. */
@@ -18,7 +31,9 @@ export class PageRenderer {
     pageNum: number,
     scale: number,
   ): Promise<PageRenderResult> {
+    this.assertLive()
     const page = await doc.getPage(pageNum)
+    this.assertLive()
     const viewport = page.getViewport({ scale })
 
     const wrapper = document.createElement('div')
@@ -41,17 +56,40 @@ export class PageRenderer {
 
     const ctx = canvas.getContext('2d')!
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    await page.render({ canvasContext: ctx, viewport, canvas }).promise
-
-    wrapper.appendChild(canvas)
-    return { wrapper, canvas, pageNum }
+    try {
+      await page.render({ canvasContext: ctx, viewport, canvas }).promise
+      this.assertLive()
+      wrapper.appendChild(canvas)
+      return { wrapper, canvas, pageNum }
+    } catch (error) {
+      releasePixels(canvas)
+      throw error
+    }
   }
 
-  /** Return canvases to the pool for reuse. */
+  /** Keep a small reuse allowance; a shorter document must release old pixels. */
   recycle(canvases: HTMLCanvasElement[]): void {
     for (const c of canvases) {
-      this.canvasPool.push(c)
+      const bytes = this.canvasPool.reduce((total, canvas) => total + pixelBytes(canvas), 0)
+      if (
+        !this.destroyed &&
+        this.canvasPool.length < MAX_POOLED_CANVASES &&
+        bytes + pixelBytes(c) <= MAX_POOLED_PIXEL_BYTES
+      )
+        this.canvasPool.push(c)
+      else releasePixels(c)
     }
+  }
+
+  /** Retire the pool, including canvases returned by an already-running paint. */
+  destroy(): void {
+    this.destroyed = true
+    for (const canvas of this.canvasPool) releasePixels(canvas)
+    this.canvasPool = []
+  }
+
+  private assertLive(): void {
+    if (this.destroyed) throw new Error('Page renderer has been destroyed')
   }
 
   private acquireCanvas(): HTMLCanvasElement {

@@ -48,6 +48,52 @@ hash-collision admission and stale completion after invalidation, respectively.
 The corrected configuration exhausts its reachable finite state graph. This is
 bounded model checking, not an unbounded proof of the JavaScript lifecycle.
 
+### Sibling compiler ownership
+
+[`SiblingOwnership.tla`](../verification/checkpoints/SiblingOwnership.tla)
+models figure workers, cached figures and the accessible-export worker as owned
+by a working-directory epoch. A project/entry transition advances both input
+and workspace epochs; a cache flush advances only the workspace epoch. Retiring
+siblings clears their files and cached output. An export captures the input
+epoch and checks it after asynchronous setup and result inspection.
+
+TLC explores up to two transitions with one pending export; new export admission
+requires the previous request to have settled. It checks that live
+siblings and figure caches belong to the current workspace, stale setup cannot
+start a sibling, and stale export completion cannot publish. Weak fairness of
+setup/completion models eventual response, not engine termination. The two
+legacy configurations must reproduce foreign-cache ownership and stale export
+publication. This is a finite model of lifecycle decisions, not the filesystem
+or PDF semantics. Browser regressions reproduce missing figures after project
+replacement/cache flush, old-entry export and deleted export inputs; unit tests
+exercise edits and disposal during delayed PDF inspection and lazy setup.
+
+### PDF load and repaint ownership
+
+[`ViewerOwnership.tla`](../verification/checkpoints/ViewerOwnership.tla) separates
+new-document admission from same-document repaint. Two PDF requests, two scale
+changes, two asynchronous load stages and optional destruction bound its graph.
+The corrected configuration explores 108 distinct states and checks that the
+latest completed PDF remains adopted, destruction keeps the viewer empty, and
+pending loads settle under weak fairness of their completion. The legacy shared
+gate must fail `LatestDocumentKept` after an intervening scale change.
+A separate legacy configuration allows requests after destruction and must fail
+`DestroyedStaysEmpty`. The browser implementation now enforces this terminal
+request guard explicitly; the earlier model assumed it without testing a later
+host call.
+
+This model covers admission decisions, not PDF parsing, canvas painting, failed
+I/O or unbounded generations. The [browser regression](../e2e/editor-output-ownership.spec.ts)
+uses the real PDF.js worker and canvases at both `getDocument` and first-page
+boundaries. Scale, fit, zoom and reset must preserve the new document's bytes,
+painted color and latest width; newer-PDF and destroy controls still cancel it.
+A render requested after destruction must not revive its PDF or toolbar. A
+separate GC probe retains the viewer while verifying that its retired SyncTeX
+data and host callbacks become unreachable, including late registrations.
+Another probe drops the viewer after destruction while its host stays mounted;
+removing the owned page container releases the delegated listener that would
+otherwise retain it. Garbage collection is browser evidence, outside the model.
+
 ## Other source-state decisions
 
 Preamble reuse now compares exact preamble text. Format checkpoints serialize
@@ -91,6 +137,41 @@ and compare actual sparse capture and immutable block sharing against a scalar
 byte oracle through edits, reversion and memory growth. Annual output and browser
 qualification remain required before publishing a changed controller.
 
+### SIMD page search and reset
+
+[`CheckpointScan.lean`](../verification/checkpoints/CheckpointScan.lean) reuses
+the four-load bit-vector predicate to prove that searching a flat sequence of
+64-byte blocks and rounding to a 4 KiB page selects the same first page as the
+scalar page search. The theorem includes the length sentinel and every aligned
+suffix. Filtering retains the same occupied pages in the same order. A separate
+reset theorem proves that leaving already-zero pages untouched produces exactly
+the same bytes as clearing every page, while preserving a preceding prefix.
+The arithmetic lemmas also bound each four-lane read within its aligned extent,
+preserve the 64-byte stride, rule out address wrapping under the below-2-GiB
+guard, decrease the remaining distance, and identify the low-twelve-bit page
+mask. These connect the loop's arithmetic conditions to its page search model.
+
+The read-only [`checkpoint-scan.wat`](../wasm-build/checkpoint-scan.wat) module
+implements the block search. `npm run check:checkpoint-scan` regenerates its
+121-byte embedded binary with pinned WABT. The controller caches the instance by
+`WebAssembly.Memory` identity, so growth cannot leave a stale buffer view. Only
+aligned extents below 2 GiB use it; unsupported SIMD retains the scalar path.
+Partial first pages in a reset use the original byte fill. Neither the memory
+capacity nor checkpoint admission/eviction rules change.
+
+These are scoped algorithm proofs, not a verified WAT interpreter or engine.
+Their standard Lean dependencies include `Classical.choice`, `propext` and
+`Quot.sound`; no extra axioms, `sorry` or native decision procedure is used.
+The runner checks the printed dependency lists against those three kernel
+axioms; a native solver introducing its own axiom is rejected even without a
+Lean warning.
+Actual WASM tests compare every selected byte and immutable sharing with a
+scalar oracle, and exercise boundary bits, empty memory, separate instances,
+growth, unsupported SIMD and exact reset suffixes. Annual browser/Node output
+qualification remains the bridge to the engine. Avoiding writes to zero pages
+can reduce resident memory on demand-paged systems; it does not shrink the WASM
+extent or guarantee a browser RSS reduction on every operating system.
+
 ## Auxiliary initial snapshots
 
 [`HeapPrefix.lean`](../verification/checkpoints/HeapPrefix.lean) models the
@@ -129,6 +210,7 @@ From this repository, after building the committed SDK:
 ```sh
 npm run build:lib
 npm run check:heap-prefix
+npm run check:checkpoint-scan
 node scripts/check-checkpoint-proof.mjs
 TLA2TOOLS_JAR=/path/to/tla2tools.jar node scripts/check-checkpoint-models.mjs
 npx vitest run src/engine/heap-checkpoints.test.ts

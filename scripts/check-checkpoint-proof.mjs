@@ -9,6 +9,18 @@ import { HeapCheckpointCompiler } from '../lib/engine/heap-checkpoints.js'
 const folder = fileURLToPath(new URL('../verification/checkpoints/', import.meta.url))
 const build = mkdtempSync(join(tmpdir(), 'wasmtex-lean-'))
 const lean = process.env.LEAN ?? 'lean'
+// Keep every checked theorem within the documented kernel assumptions. A native
+// decision tactic can emit its own axiom without a warning or sorryAx.
+function kernelProof(output) {
+  assert.doesNotMatch(output, /sorryAx|warning:/)
+  const dependencies = [...output.matchAll(/depends on axioms:\s*\[([^\]]*)\]/g)]
+  assert.ok(dependencies.length > 0 || output.includes('does not depend on any axioms'),
+    'Missing Lean axiom dependency report')
+  const allowed = new Set(['propext', 'Classical.choice', 'Quot.sound'])
+  for (const [, names] of dependencies)
+    for (const name of names.split(',').map(name => name.trim()).filter(Boolean))
+      assert.ok(allowed.has(name), `Unexpected Lean axiom: ${name}`)
+}
 function run(args) {
   const result = spawnSync(lean, args, { cwd: folder, encoding: 'utf8', timeout: 120_000,
     env: { ...process.env, LEAN_PATH: build }, maxBuffer: 8 * 2 ** 20 })
@@ -21,13 +33,16 @@ try {
   assert.match(version, /version 4\.30\.0,/)
   const proof = run(['-o', join(build, 'Checkpoint.olean'), 'Checkpoint.lean'])
   process.stdout.write(proof)
-  assert.doesNotMatch(proof, /sorryAx|warning:/)
+  kernelProof(proof)
   const wordProof = run(['WordBatch.lean'])
   process.stdout.write(wordProof)
-  assert.doesNotMatch(wordProof, /sorryAx|warning:/)
-  const heapProof = run(['HeapPrefix.lean'])
+  kernelProof(wordProof)
+  const heapProof = run(['-o', join(build, 'HeapPrefix.olean'), 'HeapPrefix.lean'])
   process.stdout.write(heapProof)
-  assert.doesNotMatch(heapProof, /sorryAx|warning:/)
+  kernelProof(heapProof)
+  const scanProof = run(['CheckpointScan.lean'])
+  process.stdout.write(scanProof)
+  kernelProof(scanProof)
   const vectors = JSON.parse(run(['--run', 'Bridge.lean']))
   assert.ok(vectors.length > 1000)
   const engine = { supportsHeapCheckpoints: true, dropHeapCheckpoints: async () => {} }

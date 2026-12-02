@@ -57,7 +57,7 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Prove prefix equivalence and compare the built implementation
         run: node scripts/check-checkpoint-proof.mjs
-      - name: Check lifecycle invariants and both known counterexamples
+      - name: Check lifecycle invariants and known counterexamples
         env:
           TLA2TOOLS_JAR: ${{ runner.temp }}/tla2tools.jar
         run: |
@@ -107,6 +107,8 @@ jobs:
       # Deliberately no npm ci/prepare in this checkout. The probe packs the
       # committed lib and installs its own tooling into an isolated consumer.
       - run: npm run test:package-consumer
+      - name: Release replaced constructor input buffers
+        run: node --expose-gc scripts/bench-project-input-retention.mjs --check
 
   nested-output:
     # Playwright Chromium does not yet support Ubuntu 26.04.
@@ -177,6 +179,15 @@ jobs:
           TEXLIVE_VERSION: ${{ matrix.year }}
           TEXLIVE_URL: ${{ matrix.mirror }}
 
+      - name: Project and export sibling ownership on Chromium
+        run: npx playwright test e2e/tikz-project-lifecycle.spec.ts e2e/accessible-export-lifecycle.spec.ts --workers=1
+        env:
+          TEXLIVE_VERSION: ${{ matrix.year }}
+
+      - name: Editor input and output ownership
+        if: matrix.year == '2026'
+        run: npx playwright test e2e/editor-input-retention.spec.ts e2e/editor-output-ownership.spec.ts e2e/viewer-canvas-retention.spec.ts --workers=1
+
   # The published library bundle (`lib/`) is committed so `github:` installs resolve
   # `exports` without a build step (#146). Rebuild it and fail if it drifts from `src/`,
   # with an actionable message. build:lib needs no engine assets, so this is a fast,
@@ -213,6 +224,7 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run check:heap-prefix
+      - run: npm run check:checkpoint-scan
       - run: npm run test:coverage
       - name: Upload coverage report
         if: always()

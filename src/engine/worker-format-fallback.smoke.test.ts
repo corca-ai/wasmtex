@@ -35,6 +35,7 @@ describe.runIf(process.env.NODE_COMPILE_SMOKE === '1')(
           'shared-file.js',
           'resolver-evidence.js',
           'kpse-resolve.cjs',
+          'checkpoint-scan.js',
           'pdftex-worker.js',
         ]
           .map((name) => readFileSync(join(root, 'wasm-build', name), 'utf8'))

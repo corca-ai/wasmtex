@@ -14,6 +14,7 @@ gains from unchanged warm-edit CPU and records transfer/memory costs.
 | Area | Current implementation | Boundary / cost |
 | --- | --- | --- |
 | Checkpoint source validation | Exact immutable text evidence avoids repeated hashing and line-start scans. | Retains source references with each proof; no engine-memory reduction claim. See [formal verification](formal-verification.md). |
+| pdfTeX zero-page search | A read-only SIMD scanner skips empty 4 KiB pages during checkpoint capture and reset. | Exact page selection and reset have scoped Lean proofs; scalar fallback, capacities and checkpoint budgets remain. RSS effects depend on the operating system. |
 | Preamble, format checkpoint and rerun state | Exact text evidence replaces 32-bit hash admission. | Prevents stale output and false no-progress stops; retains source text and serializes format checkpoint keys. Durable preamble keys remain SHA-256-bound. |
 | pdfTeX checkpoint scanning | Eight-word OR/XOR predicates batch zero and equality checks. | Preserves immutable block sharing and scalar tails; annual output and artifact budgets qualify the combined controller. |
 | Auxiliary initial snapshots | BibTeX, BibTeX8 and makeindex copy only the prefix through the last occupied 64-byte block. | A read-only SIMD scan proves the omitted suffix is zero; unsupported SIMD keeps full-copy behavior. Working capacity and reset semantics are unchanged. |
@@ -81,6 +82,10 @@ records the annual checkpoint scanning and auxiliary snapshot comparison,
 including initialization, edit timings, physical-memory observations and transfer
 costs. [Formal verification](formal-verification.md) distinguishes the proved
 bit-vector/restore properties from the tested JavaScript/WASM implementation.
+The subsequent [SIMD page-search record](history/checkpoint-simd-2026-12.md)
+records lower Linux Chromium book-edit time and sampled RSS, plus a retained
+WebKit warm-edit cost with checkpoints enabled. These results do not change a
+host's checkpoint admission policy or establish universal browser savings.
 
 ## Continuous page-prefix preview
 
@@ -243,12 +248,16 @@ and [2026-6d5129f5cbe00164](https://github.com/corca-ai/wasmtex/releases/tag/eng
 The earlier cache-memory releases are
 [2025-18f28ec91eb80496](https://github.com/corca-ai/wasmtex/releases/tag/engine-2025-18f28ec91eb80496)
 and [2026-dce598a0b9a42e79](https://github.com/corca-ai/wasmtex/releases/tag/engine-2026-dce598a0b9a42e79).
-The current checkpoint/state releases are
+The preceding checkpoint/state releases are
 [2025-085679f90ef15c15](https://github.com/corca-ai/wasmtex/releases/tag/engine-2025-085679f90ef15c15)
 and [2026-a67ed2c033d192f0](https://github.com/corca-ai/wasmtex/releases/tag/engine-2026-a67ed2c033d192f0).
 They retain the original format-generation provenance and immutable mirrors.
 The [December qualification](history/checkpoint-memory-2026-12.md#final-corrected-candidate-2026-12-02)
-records exact artifact identities, the 107,000-byte controller ceiling and measured costs.
+records exact artifact identities, the then-current 107,000-byte controller ceiling and measured costs.
+The selected SIMD successors are `2025-8c6e06bfa485b81a` and
+`2026-6890bd20ebd9bc85`; the [SIMD qualification](history/checkpoint-simd-2026-12.md)
+records their preserved formats/mirrors, 110,000-byte controller ceiling,
+source identities and measured tradeoffs.
 `scripts/engine-release-components.json` owns the selected workflow runs;
 artifact manifests and receipts own the released file identities. Do not infer
 the current release from a historical benchmark's asset directory.

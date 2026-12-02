@@ -35,6 +35,7 @@ export interface PdfLocation {
 export declare class TextMapper {
     private pageBlocks;
     private sourceLines;
+    private indexGeneration;
     /** Register source file content for matching */
     setSource(file: string, content: string): void;
     /**
@@ -49,7 +50,7 @@ export declare class TextMapper {
     lookup(pageNum: number, x: number, y: number): SourceLocation | null;
     /** Forward search: find PDF position for a source line */
     forwardLookup(file: string, line: number): PdfLocation | null;
-    /** Clear all indexed data */
+    /** Clear indexed pages, including text extraction still awaiting a renderer. */
     clear(): void;
     private findClosestBlock;
     private matchTextToSource;

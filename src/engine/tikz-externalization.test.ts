@@ -223,6 +223,49 @@ class FakeCompiler implements FigureCompiler {
 }
 
 describe('TikzFigurePool', () => {
+  it('resynchronizes rewritten binary input to every retained worker', async () => {
+    const pool = new TikzFigurePool(
+      () => {
+        let bytes = new Uint8Array()
+        return {
+          async init() {},
+          setFile(path, content) {
+            if (path === 'figure.dat' && content instanceof Uint8Array) bytes = content.slice()
+          },
+          async compile() {
+            return { success: true, pdf: bytes.slice(), log: '' }
+          },
+          async readOutput() {
+            return null
+          },
+          dispose() {},
+        }
+      },
+      2,
+      'main.tex',
+    )
+    const bytes = new Uint8Array([1])
+    const render = (md5: string) =>
+      pool.render(
+        [
+          { name: 'first', md5 },
+          { name: 'second', md5 },
+        ],
+        () => '',
+        () => [['figure.dat', bytes]],
+      )
+    try {
+      const first = await render('old')
+      expect([...first.rendered.values()].map((figure) => [...figure.pdf])).toEqual([[1], [1]])
+      bytes[0] = 2
+      pool.forgetSyncedFile('figure.dat')
+      const second = await render('new')
+      expect([...second.rendered.values()].map((figure) => [...figure.pdf])).toEqual([[2], [2]])
+    } finally {
+      pool.dispose()
+    }
+  })
+
   it('releases engines after a batch but reuses cached figures and can render a changed one', async () => {
     const spawned: FakeCompiler[] = []
     const pool = new TikzFigurePool(

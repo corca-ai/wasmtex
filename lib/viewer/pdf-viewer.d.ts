@@ -12,14 +12,16 @@ import { SourceLocation } from '../synctex/text-mapper.js';
 export declare function configurePdfjsWorker(): void;
 export declare class PdfViewer {
     private container;
+    private destroyed;
     private pdfDoc;
     private currentPage;
     private scale;
     /** Scale at which the pages currently in the DOM were rendered — lets swapPages rescale
      *  the in-page scroll offset across a zoom so the view doesn't jump within the page. */
     private renderedScale;
-    /** Single source of truth for which render is current; gates overlapping async renders. */
-    private readonly gate;
+    /** New PDF requests supersede loads; changing scale only supersedes paints. */
+    private readonly loadGate;
+    private readonly paintGate;
     private textMapper;
     private synctexData;
     private synctexParser;
@@ -95,6 +97,6 @@ export declare class PdfViewer {
     forwardSearch(file: string, line: number): void;
     /** Tear down the viewer: invalidate any in-flight render, disconnect the page
      *  IntersectionObserver, and destroy the last PDFDocumentProxy so neither leaks
-     *  for the lifetime of the host page. Safe to call more than once. */
+     *  for the lifetime of the host page. Terminal and safe to call more than once. */
     destroy(): void;
 }

@@ -70,6 +70,11 @@ export class TikzFigurePool {
     return this.workers.length
   }
 
+  /** An explicit host write can reuse a binary object's identity with new bytes. */
+  forgetSyncedFile(path: string): void {
+    for (const worker of this.workers) worker.synced.delete(path)
+  }
+
   /** Terminate idle engine workers; rendered figures stay cached. */
   releaseWorkers(): void {
     for (const worker of this.workers) worker.compiler.dispose()

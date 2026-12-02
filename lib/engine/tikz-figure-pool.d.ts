@@ -56,6 +56,8 @@ export declare class TikzFigurePool {
     idleMs?: number);
     /** Number of live engine workers (for tests and telemetry). */
     get liveWorkers(): number;
+    /** An explicit host write can reuse a binary object's identity with new bytes. */
+    forgetSyncedFile(path: string): void;
     /** Terminate idle engine workers; rendered figures stay cached. */
     releaseWorkers(): void;
     private scheduleRelease;

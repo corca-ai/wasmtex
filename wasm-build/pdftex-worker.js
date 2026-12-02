@@ -143,7 +143,7 @@ function restoreHeapMemory() {
     // stack frames). This causes "Command already defined" / "Can be used only
     // in preamble" / "text input levels exceeded" on subsequent compiles.
     if (dst.length > self.initmem.length) {
-        dst.fill(0, self.initmem.length);
+        hcClearMemory(dst, self.initmem.length);
     }
     return performance.now() - started;
 }
@@ -1933,6 +1933,26 @@ function hcInstallReadHook() {
 
 // Sparse memory image: immutable nonzero 4 KiB blocks share exact bytes with
 // retained snapshots at the same offset. A grown heap is mostly untouched.
+function hcMemoryScanner() {
+    var length = wasmMemory.buffer.byteLength;
+    return self.wasmtexCheckpointScan && length <= 0x7fffffff && length % 4096 === 0
+        ? self.wasmtexCheckpointScan(wasmMemory) : null;
+}
+
+// Reading untouched WASM pages can use the operating system's shared zero page.
+// Avoid dirtying that capacity merely to restore bytes that are already zero.
+function hcClearMemory(dst, from) {
+    var next = hcMemoryScanner();
+    if (!next) { dst.fill(0, from); return; }
+    var at = Math.ceil(from / 4096) * 4096;
+    dst.fill(0, from, at);
+    for (; at < dst.length; at += 4096) {
+        at = next(at, dst.length);
+        if (at === dst.length) break;
+        dst.fill(0, at, at + 4096);
+    }
+}
+
 function hcSparseImage() {
     var held = Object.values(self._hc.checkpoints);
     var candidates = {};
@@ -1943,15 +1963,20 @@ function hcSparseImage() {
         if (values.indexOf(page.data) < 0) values.push(page.data);
     }); });
     var src = new Uint8Array(wasmMemory.buffer), kept = [], bytes = 0;
+    var next = hcMemoryScanner();
     for (var at = 0; at < src.length; at += 4096) {
+        if (next) {
+            at = next(at, src.length);
+            if (at === src.length) break;
+        }
         var end = Math.min(src.length, at + 4096);
         var words = new Int32Array(src.buffer, at, (end-at) >> 2);
-        var nonzero = false;
+        var nonzero = !!next;
         // OR is zero exactly when every 32-bit word is zero. Batch the scan to
         // reduce loop/bounds overhead across the large untouched heap suffix.
         // verification/checkpoints/WordBatch.lean proves the bitwise predicates.
         var j = 0;
-        for (; j + 8 <= words.length; j += 8) {
+        for (; !nonzero && j + 8 <= words.length; j += 8) {
             if (words[j] | words[j+1] | words[j+2] | words[j+3] |
                 words[j+4] | words[j+5] | words[j+6] | words[j+7]) { nonzero = true; break; }
         }
@@ -2091,7 +2116,7 @@ function hcRestoreMemory(snap) {
         updateMemoryViews();
     }
     var dst = new Uint8Array(wasmMemory.buffer);
-    dst.fill(0);
+    hcClearMemory(dst, 0);
     for (var i = 0; i < snap.image.pages.length; i++) {
         var pg = snap.image.pages[i];
         dst.set(pg.data, pg.at);

@@ -88,7 +88,14 @@ the pdfTeX and XeTeX controllers and the converter. LuaHBTeX retains ordinary
 file writes: its additional format borrowing did not establish a retained-memory
 benefit with stable repeat-compilation latency during Safari qualification.
 
-The annual pdfTeX Worker byte budget is 83,000 bytes. The shared immutable-file helper adds 1,833 source bytes; the preceding release's Workers were 81,607 bytes in both years. Its bounded transport increase buys a measured reduction from 14,874,665 to 7,512,017 distinct format backing bytes in Safari for the four installed 2026 pdfTeX format files. The registered compact-capacity controller is 82,668 bytes including that helper; the [qualification record](history/compact-capacity-2026-10.md) explains its additional rollback/retry code and immutable release evidence. Other artifact and runtime budgets are unchanged.
+The annual controller byte ceilings live in the
+[2025](../scripts/engine-performance-budgets-2025.json) and
+[2026](../scripts/engine-performance-budgets-2026.json) performance budgets.
+The shared immutable-file helper originally reduced distinct format backing
+storage from 14,874,665 to 7,512,017 bytes in the four installed 2026 pdfTeX
+format files under Safari. The [qualification record](history/compact-capacity-2026-10.md)
+owns that measurement and the historical controller sizes; later controller
+changes have separate byte budgets and qualification evidence.
 
 ## Multi-engine support (XeLaTeX / LuaLaTeX)
 
@@ -560,8 +567,11 @@ compiler, and resets between user edits.
 ### SIMD
 
 The native TeX engines ship scalar-only. The auxiliary snapshot controller uses
-a separate optional 125-byte SIMD scanner with a full-copy fallback.
-Its proof boundary is in [formal verification](formal-verification.md#auxiliary-initial-snapshots).
+a separate optional 125-byte SIMD scanner with a full-copy fallback. pdfTeX
+uses a separate 121-byte SIMD page scanner for checkpoint capture and memory
+reset, with the original scalar capture/fill fallback. Both modules only read
+the imported engine memory. See [formal verification](formal-verification.md)
+for their proof boundaries.
 TeX's algorithm is inherently sequential, so a
 `-msimd128` build would accelerate only a few vectorizable inner loops — a small
 realistic upside for a typical compile — while adding a second artifact that
@@ -630,6 +640,13 @@ shared buffers count once. Live Wasm extent, snapshot temporaries and JS metadat
 remain outside this bound. Prefix validity uses observed native filesystem reads
 rather than a recorder that may still have buffered writes. The SDK owns source
 validation and drops proofs for worker-evicted IDs.
+
+The SIMD page scanner skips zero gaps and suffixes without changing captured
+bytes, ordering or the exact comparison used to share a retained block. Reset
+leaves already-zero pages untouched; dirty pages are cleared before restoring
+the snapshot. This avoids unnecessary writes to untouched memory capacity on
+demand-paged systems. It preserves the original prefix/whole-heap reset bounds,
+including clearing later-grown pdfTeX memory, and does not shrink the WASM heap.
 
 ## Disposable page-prefix previews
 

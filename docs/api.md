@@ -35,6 +35,12 @@ new WasmTex(
 )
 ```
 
+The constructor captures top-level configuration values. Nested callbacks and
+configuration objects retain their references. Initial `files` belong to the
+replaceable virtual filesystem, so configuration does not retain obsolete
+binary buffers after `setFile()`, deletion or project replacement. Other host
+references, active workers or viewers can still retain their own inputs.
+
 ## Styling
 
 `WasmTex` does not inject its stylesheet from the JavaScript entry.
@@ -167,7 +173,7 @@ See [Execution model](execution-model.md) for the client/server boundary.
 
 - `init(): Promise<void>` — Initializes the engine and runs the first compilation. Initialization failures are reported through `status: error` rather than rejecting this promise; inspect compile results for TeX errors.
 - `loadProject(files: Record<string, string | Uint8Array>): void` — Replaces the entire project with new files.
-- `saveProject(): Record<string, string | Uint8Array>` — Returns a snapshot of every project file (the inverse of `loadProject`); flushes the active editor buffer into the VFS first.
+- `saveProject(): Record<string, string | Uint8Array>` — Returns a snapshot of every project file (the inverse of `loadProject`); flushes the active text editor buffer into the VFS first. A selected binary preview keeps its original bytes, and saving does not recreate a deleted file.
 - `setFile(path: string, content: string | Uint8Array): void` — Adds or updates a single file.
 - `getFile(path: string): string | Uint8Array | null` — Reads a file's content from the virtual filesystem.
 - `openFile(path: string): void` — Opens a specific file in the editor.
@@ -226,6 +232,17 @@ await editor.init()
 
 Accessed via `editor.getViewer()`. These methods let you control the PDF preview programmatically.
 
+Scale changes repaint the displayed document while a new PDF loads. They do not
+cancel that pending document: it is adopted at the latest scale. A newer PDF
+request or viewer destruction still supersedes the older load.
+
+Offscreen canvas reuse retains at most two canvases and 16 MiB of RGBA pixels.
+Shrinking a document releases surplus pixel stores; displayed pages remain
+rendered normally. `destroy()` releases the pool and prevents late paints from
+repopulating it. It also detaches the viewer-owned page container, allowing the
+viewer to be collected even if the host element stays mounted. This bounds
+cached pixels, not total browser/GPU memory.
+
 | Method | Description |
 |--------|-------------|
 | `setScale(scale: number): void` | Set the absolute zoom level (clamped to 0.25–5). |
@@ -236,6 +253,7 @@ Accessed via `editor.getViewer()`. These methods let you control the PDF preview
 | `setSynctexData(data): void` | Provide parsed SyncTeX data for precise PDF↔source sync. |
 | `getLastPdf(): Uint8Array \| null` | Get the last rendered PDF bytes (for download). |
 | `forwardSearch(file, line): void` | Highlight a source location in the PDF. |
+| `destroy(): void` | Retire the viewer, release its document and canvas pool, and invalidate pending work. Safe to repeat. |
 
 ### Example: fit-to-width + hide toolbar
 
