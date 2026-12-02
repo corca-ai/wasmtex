@@ -1,6 +1,6 @@
 -------------------------- MODULE ViewerOwnership --------------------------
 EXTENDS Integers, TLC
-CONSTANT SeparateLoadGate
+CONSTANTS SeparateLoadGate, TerminalDestroy
 Documents == 1..2
 VARIABLES latest, shown, loadEpoch, paints, zooms, destroyed, stage, token
 vars == <<latest, shown, loadEpoch, paints, zooms, destroyed, stage, token>>
@@ -10,7 +10,7 @@ Init == /\ latest = 0 /\ shown = 0 /\ loadEpoch = 0 /\ paints = 0 /\ zooms = 0
         /\ token = [d \in Documents |-> 0]
 
 Request ==
-    /\ ~destroyed /\ latest < 2
+    /\ (~destroyed \/ ~TerminalDestroy) /\ latest < 2
     /\ latest' = latest + 1 /\ loadEpoch' = loadEpoch + 1
     /\ stage' = [stage EXCEPT ![latest'] = "loading"]
     /\ token' = [token EXCEPT ![latest'] = loadEpoch']

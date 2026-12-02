@@ -77,12 +77,19 @@ The corrected configuration explores 108 distinct states and checks that the
 latest completed PDF remains adopted, destruction keeps the viewer empty, and
 pending loads settle under weak fairness of their completion. The legacy shared
 gate must fail `LatestDocumentKept` after an intervening scale change.
+A separate legacy configuration allows requests after destruction and must fail
+`DestroyedStaysEmpty`. The browser implementation now enforces this terminal
+request guard explicitly; the earlier model assumed it without testing a later
+host call.
 
 This model covers admission decisions, not PDF parsing, canvas painting, failed
 I/O or unbounded generations. The [browser regression](../e2e/editor-output-ownership.spec.ts)
 uses the real PDF.js worker and canvases at both `getDocument` and first-page
 boundaries. Scale, fit, zoom and reset must preserve the new document's bytes,
 painted color and latest width; newer-PDF and destroy controls still cancel it.
+A render requested after destruction must not revive its PDF or toolbar. A
+separate GC probe retains the viewer while verifying that its retired SyncTeX
+data and host callbacks become unreachable, including late registrations.
 
 ## Other source-state decisions
 

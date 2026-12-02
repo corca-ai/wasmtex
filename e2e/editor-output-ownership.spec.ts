@@ -167,3 +167,25 @@ test('a delayed old PDF text index cannot replace the new document navigation', 
   }, inputs)
   expect(result).toEqual({ locations: ['new.tex'], current: true })
 })
+
+
+test('a render requested after viewer destruction cannot revive its document or controls', async ({ page }) => {
+  const document = await PDFDocument.create()
+  document.addPage([200, 100]).drawText('Late completion', { x: 10, y: 50, size: 12 })
+  const input = Array.from(await document.save())
+  const result = await page.evaluate(async input => {
+    const { PdfViewer } = await import('/src/viewer/pdf-viewer.ts')
+    const pdfjs = await import('/e2e/fixtures/pdfjs.ts')
+    pdfjs.GlobalWorkerOptions.workerSrc = '/test-pdf.worker.mjs'
+    const host = document.querySelector<HTMLElement>('#preview')!
+    const viewer = new PdfViewer(host)
+    await viewer.render(Uint8Array.from(input))
+    viewer.destroy()
+    await viewer.render(Uint8Array.from(input))
+    viewer.setToolbarVisible(true)
+    const result = { pdf: viewer.getLastPdf() !== null, controls: host.querySelectorAll('button').length, pages: host.querySelectorAll('.pdf-page-container').length }
+    viewer.destroy()
+    return result
+  }, input)
+  expect(result).toEqual({ pdf: false, controls: 0, pages: 0 })
+})

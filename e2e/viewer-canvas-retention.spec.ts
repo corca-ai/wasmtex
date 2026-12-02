@@ -1,9 +1,12 @@
 import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { PDFDocument, rgb } from 'pdf-lib'
+import type { SynctexData } from '../src/synctex/synctex-parser'
 import type { PdfViewer } from '../src/viewer/pdf-viewer'
 
 type ProbeScope = typeof globalThis & {
+  navigationOwnership: { viewer: PdfViewer; data: WeakRef<SynctexData>; handler: WeakRef<() => void> }
+
   canvasOwnership: {
     viewer: PdfViewer
     canvases: WeakRef<HTMLCanvasElement>[]
@@ -146,6 +149,43 @@ test('a paint completing after viewer destruction cannot retain its canvas', asy
     }))).toEqual({ retained: 0, visible: 0 })
   } finally {
     await page.evaluate(() => (globalThis as ProbeScope).canvasOwnership.viewer.destroy())
+    await session.detach()
+  }
+})
+
+
+test('destroyed viewers release navigation data and ignore late callback registration', async ({ page }) => {
+  await page.evaluate(async () => {
+    const { PdfViewer } = await import('/src/viewer/pdf-viewer.ts')
+    const viewer = new PdfViewer(document.querySelector<HTMLElement>('#preview')!)
+    const data = { inputs: new Map([[1, 'main.tex']]), pages: new Map(), magnification: 1000, unit: 1, xOffset: 0, yOffset: 0 }
+    const handler = () => {}
+    viewer.setSynctexData(data)
+    viewer.setInverseSearchHandler(handler)
+    viewer.setDownloadHandler(handler)
+    ;(globalThis as ProbeScope).navigationOwnership = { viewer, data: new WeakRef(data), handler: new WeakRef(handler) }
+  })
+  const session = await page.context().newCDPSession(page)
+  try {
+    await session.send('HeapProfiler.collectGarbage')
+    expect(await page.evaluate(() => !!(globalThis as ProbeScope).navigationOwnership.data.deref())).toBe(true)
+    await page.evaluate(() => {
+      const probe = (globalThis as ProbeScope).navigationOwnership
+      const data = probe.data.deref()!, handler = probe.handler.deref()!
+      probe.viewer.destroy()
+      // A delayed host continuation must not install these references again.
+      probe.viewer.setSynctexData(data)
+      probe.viewer.setInverseSearchHandler(handler)
+      probe.viewer.setDownloadHandler(handler)
+    })
+    await session.send('HeapProfiler.collectGarbage')
+    await session.send('HeapProfiler.collectGarbage')
+    expect(await page.evaluate(() => {
+      const probe = (globalThis as ProbeScope).navigationOwnership
+      return { data: !!probe.data.deref(), handler: !!probe.handler.deref() }
+    })).toEqual({ data: false, handler: false })
+  } finally {
+    await page.evaluate(() => (globalThis as ProbeScope).navigationOwnership.viewer.destroy())
     await session.detach()
   }
 })

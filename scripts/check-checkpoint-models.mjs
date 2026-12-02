@@ -26,6 +26,7 @@ try {
     ['LegacyExportEpoch', 'SiblingOwnership', 'NoStaleExport'],
     ['ViewerOwnership', 'ViewerOwnership', null],
     ['LegacyViewerGate', 'ViewerOwnership', 'LatestDocumentKept'],
+    ['LegacyViewerDestroy', 'ViewerOwnership', 'DestroyedStaysEmpty'],
   ]
   for (const [config, module, counterexample] of models) {
     const result = spawnSync(process.env.JAVA ?? 'java', ['-XX:+UseParallelGC', '-cp', resolve(jar), 'tlc2.TLC',

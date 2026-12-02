@@ -249,3 +249,13 @@ Use separate asset roots, alternate arm order, and preserve SDK/worker hashes
 from each report. Add `--browser webkit` for WebKit or `--heap false` for the
 plain path. Run memory sampling separately. A consumer must still qualify its
 own admission policy, templates, exact profiles and publication boundary.
+
+
+A subsequent terminal-lifetime check against `104395e` rendered another PDF
+*after* destruction. The retired viewer retained the new bytes and reattached
+three controls, even though its page renderer was already terminal. Destruction
+now closes request admission as well, ignores later source/callback setters, and
+releases SyncTeX, fallback sources and host callbacks. The real PDF.js regression
+and a retained-viewer WeakRef probe cover both re-adoption and reference release.
+The TLA+ model now exposes its terminal-request assumption as a switch and
+requires the legacy switch to violate `DestroyedStaysEmpty`.

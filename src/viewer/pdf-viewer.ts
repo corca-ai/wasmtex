@@ -47,6 +47,7 @@ export function configurePdfjsWorker(): void {
 
 export class PdfViewer {
   private container: HTMLElement
+  private destroyed = false
   private pdfDoc: pdfjsLib.PDFDocumentProxy | null = null
   private currentPage = 1
   private scale = 1.5
@@ -86,11 +87,13 @@ export class PdfViewer {
 
   /** Register callback for inverse search (Cmd/Ctrl+click on PDF → source location) */
   setInverseSearchHandler(handler: (loc: SourceLocation) => void): void {
+    if (this.destroyed) return
     this.onInverseSearch = handler
   }
 
   /** Set source content for text-based inverse search (fallback) */
   setSourceContent(file: string, content: string): void {
+    if (this.destroyed) return
     this.textMapper.setSource(file, content)
   }
 
@@ -99,11 +102,13 @@ export class PdfViewer {
    * Dropping stale entries prevents clicks from jumping to deleted/renamed files.
    */
   setSources(sources: Iterable<readonly [string, string]>): void {
+    if (this.destroyed) return
     this.textMapper.setSources(sources)
   }
 
   /** Set parsed SyncTeX data for precise PDF↔source sync */
   setSynctexData(data: SynctexData | null): void {
+    if (this.destroyed) return
     this.synctexData = data
   }
 
@@ -114,6 +119,7 @@ export class PdfViewer {
 
   /** Set the download button click handler. */
   setDownloadHandler(handler: () => void): void {
+    if (this.destroyed) return
     this.downloadBtn.onclick = handler
   }
 
@@ -230,6 +236,9 @@ export class PdfViewer {
   }
 
   async render(pdfData: Uint8Array): Promise<number> {
+    // A host continuation may arrive after teardown. Do not create another
+    // PDF.js document or revive controls after their owner has been retired.
+    if (this.destroyed) return 0
     const start = performance.now()
     const load = this.loadGate.begin()
 
@@ -555,6 +564,7 @@ export class PdfViewer {
 
   /** Show or hide the toolbar (zoom controls, page info, download button). */
   setToolbarVisible(visible: boolean): void {
+    if (this.destroyed) return
     this.toolbarHidden = !visible
     if (visible) {
       this.container.insertBefore(this.controlsEl, this.pagesContainer)
@@ -632,8 +642,10 @@ export class PdfViewer {
 
   /** Tear down the viewer: invalidate any in-flight render, disconnect the page
    *  IntersectionObserver, and destroy the last PDFDocumentProxy so neither leaks
-   *  for the lifetime of the host page. Safe to call more than once. */
+   *  for the lifetime of the host page. Terminal and safe to call more than once. */
   destroy(): void {
+    if (this.destroyed) return
+    this.destroyed = true
     // Supersede any in-flight render so it can't re-adopt a doc or re-observe.
     this.loadGate.begin()
     this.paintGate.begin()
@@ -648,6 +660,11 @@ export class PdfViewer {
     }
     this.indexedDoc = null
     this.textMapper.clear()
+    this.textMapper.setSources([])
+    this.synctexData = null
+    this.onInverseSearch = null
+    this.downloadBtn.onclick = null
+    this.pageVisibility.clear()
     this.pageSizes = []
     const canvases = Array.from(this.pagesContainer.querySelectorAll('canvas'))
     this.pagesContainer.replaceChildren()
