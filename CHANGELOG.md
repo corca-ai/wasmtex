@@ -11,6 +11,25 @@ breaking changes are called out under **Changed** with a ⚠️ marker.
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-02
+
+### Fixed
+
+- Use exact source evidence for preamble and format checkpoint reuse, preventing
+  colliding edits from retaining old macros or typeset head pages.
+- Compare exact rerun state so colliding labels cannot stop reference resolution
+  prematurely. Preserve the existing rerun limit and auxiliary-change rules.
+- Warm the demo's selected TeX Live year before engine initialization.
+
+### Changed
+
+- Batch pdfTeX checkpoint memory comparisons with exact eight-word predicates.
+- Retain only the occupied initial memory prefix for BibTeX, BibTeX8 and
+  makeindex, with exact zero-fill restoration and a full-copy SIMD fallback.
+- Check memory predicates/reconstruction with Lean 4, bounded lifecycle/rerun
+  decisions with TLA+/TLC, and colliding edits with both annual native engines.
+  TeX capacities, format files and package mirrors remain unchanged.
+
 ## [0.1.2] - 2026-12-02
 
 ### Fixed

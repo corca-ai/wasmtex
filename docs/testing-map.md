@@ -66,6 +66,13 @@ catches undeclared variables but does not type-check the dynamic message protoco
 
 ## Priority decisions from quality tracking
 
+The annual `state-source-evidence.spec.ts` browser gate exercises three actual
+hash-collision failures: preamble reuse, format checkpoint reuse after a head
+edit, and premature reference convergence. It also checks persistent preamble
+restore across workers. Unit tests cover colliding included/non-TeX inputs and
+the import protocol; the bounded rerun model and its legacy counterexample are
+described in [formal verification](formal-verification.md).
+
 [Tracking #144](https://github.com/corca-ai/wasmtex/issues/144) addressed the
 highest-risk gaps through separately reviewed work:
 

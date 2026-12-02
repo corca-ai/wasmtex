@@ -392,10 +392,10 @@ setup. This is the `mylatexformat`/precompiled-preamble technique, applied
 automatically inside the WASM worker.
 
 **How it works (per compile):**
-1. The worker splits the main file at `\begin{document}` and hashes the preamble.
-2. **Hash unchanged** → the cached preamble `.fmt` is reused (a *snapshot hit*);
+1. The worker splits the main file at `\begin{document}` and retains the exact preamble.
+2. **Text unchanged** → the cached preamble `.fmt` is reused (a *snapshot hit*);
    only the body is typeset. The compile result reports `preambleSnapshot: true`.
-3. **Hash changed** (or first compile) → the preamble `.fmt` is rebuilt once, then
+3. **Text changed** (or first compile) → the preamble `.fmt` is rebuilt once, then
    reused on subsequent body edits. The rebuild is reported as `preambleRebuilt: true`.
 
 SyncTeX line numbers are preserved by padding the body with blank comment lines so
@@ -430,6 +430,10 @@ receipts still use `assetBaseUrl`. Headless figure and export siblings inherit i
 the preamble are stored with SHA-256 digests and rechecked before restore. A changed
 style/class file, malformed entry, incompatible schema, missing build receipt, or
 unavailable IndexedDB therefore fails closed to a normal preamble rebuild.
+The SDK supplies the current preamble text with a verified cache import, so the
+worker can use exact equality for later edits. Older SDKs that omit this evidence
+get a cache miss and rebuild; the legacy 32-bit worker hash remains wire metadata
+and cannot admit an in-session cache hit.
 
 ```ts
 new WasmTexCompiler({
@@ -544,8 +548,8 @@ LaTeX often asks to be run again to settle cross-references and citations
 **guarantees termination**:
 
 - It caps the number of reruns (default 5).
-- It detects non-convergence: each pass contributes a *signature* — a hash of the
-  cross-reference state (the semantic trace / `.aux`). If the signature stops
+- It detects non-convergence: each pass contributes the exact supplied
+  cross-reference state (the semantic trace / `.aux`). If that state stops
   changing while the log still asks for a rerun, the document is oscillating or
   stuck, so it stops with a sensible status (`cross-references may be stale` or
   `cross-references did not converge`) instead of thrashing forever.
@@ -555,7 +559,10 @@ compiler, and resets between user edits.
 
 ### SIMD
 
-The engines ship scalar-only. TeX's algorithm is inherently sequential, so a
+The native TeX engines ship scalar-only. The auxiliary snapshot controller uses
+a separate optional 125-byte SIMD scanner with a full-copy fallback.
+Its proof boundary is in [formal verification](formal-verification.md#auxiliary-initial-snapshots).
+TeX's algorithm is inherently sequential, so a
 `-msimd128` build would accelerate only a few vectorizable inner loops — a small
 realistic upside for a typical compile — while adding a second artifact that
 must be gated on browser capability. The runtime capability detector

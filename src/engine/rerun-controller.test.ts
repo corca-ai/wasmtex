@@ -14,6 +14,20 @@ describe('needsRerun', () => {
 })
 
 describe('RerunController', () => {
+  it('keeps rerunning when distinct reference states collide under the old fingerprint', () => {
+    const controller = new RerunController()
+    expect(controller.decide(RERUN_LOG, signatureOf('\\newlabel{x}{{Aa}{1}}'))).toEqual({
+      rerun: true,
+    })
+    expect(controller.decide(RERUN_LOG, signatureOf('\\newlabel{x}{{BB}{1}}'))).toEqual({
+      rerun: true,
+    })
+    expect(controller.decide(RERUN_LOG, signatureOf('\\newlabel{x}{{BB}{1}}'))).toEqual({
+      rerun: false,
+      stopped: 'no-progress',
+    })
+  })
+
   it('settles biblatex after the first pass that reads the generated BBL', () => {
     const controller = new RerunController()
     const biber = 'Package biblatex Warning: Please (re)run Biber on the file: main.'

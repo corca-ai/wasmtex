@@ -9,7 +9,7 @@
  *
  * Multi-file aware: `\include`d files are page boundaries (\include forces \clearpage),
  * so editing one chapter reuses the cached checkpoint just before it and re-typesets
- * only from there. A checkpoint's cache key folds in the content of the files its head
+ * only from there. A checkpoint's exact cache key folds in the content of the files its head
  * includes, so changing an early chapter invalidates exactly the checkpoints after it.
  *
  * Correctness: a checkpoint bakes in the cross-reference state from the last FULL
@@ -25,7 +25,6 @@ import {
   chooseBoundary,
   findPageBreaks,
   firstDifference,
-  hashString,
   includePositions,
   splitAtBoundary,
 } from './checkpoint-boundaries'
@@ -59,7 +58,7 @@ export type PreviewIncrementalResult = Omit<IncrementalResult, 'pdf'> & {
 }
 
 interface Checkpoint {
-  /** Cache key (head text + the content hashes of the files its head includes). */
+  /** Exact serialized head and input evidence; field boundaries are unambiguous. */
   key: string
   fmt: Uint8Array
   headPdf: Uint8Array
@@ -514,14 +513,16 @@ export class IncrementalCompiler {
    *  an include-name lookup can't see — without (2) a changed head asset reuses a stale head. */
   private checkpointKey(headText: string, files: FileSet): string {
     const names = [...includePositions(headText).keys()].sort()
-    const inc = names.map((n) => `${n}=${hashString(this.includedContent(n, files))}`)
-    const assets: string[] = []
+    const inc = names.map((n) => [n, this.includedContent(n, files)])
+    const assets: Array<[string, string]> = []
     for (const [path, content] of files) {
       if (path === this.mainFile || path.endsWith('.tex')) continue
-      assets.push(`${path}=${hashString(content)}`)
+      assets.push([path, content])
     }
-    assets.sort()
-    return `${headText.length}:${hashString(headText)}|${inc.join(',')}|${assets.join(',')}`
+    assets.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    // JSON preserves every UTF-16 unit and separates paths, contents and input groups.
+    // Delimiter joins and finite fingerprints cannot establish exact input equality.
+    return JSON.stringify([headText, inc, assets])
   }
 
   private snapshot(source: string, files: FileSet): FileSet {

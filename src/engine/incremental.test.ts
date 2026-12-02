@@ -128,6 +128,30 @@ describe('editTouchesLabels', () => {
 })
 
 describe('IncrementalCompiler (#55)', () => {
+  it('rebuilds a format checkpoint when a changed head collides under its old fingerprint', async () => {
+    const before = doc('Tail.').replace('Head paragraph', 'Aa paragraph')
+    const after = before.replace('Aa paragraph', 'BB paragraph')
+    inc.noteFull(before)
+    expect(await inc.prebuild(before)).toBe(true)
+    inc.noteFull(after)
+    expect(await inc.prebuild(after)).toBe(true)
+    expect(await inc.prebuild(after)).toBe(false)
+  })
+
+  it.each([
+    'head.tex',
+    'settings.dat',
+  ])('distinguishes colliding %s input contents', async (path) => {
+    const source = doc('Tail.').replace('Head paragraph', '\\input{head}\nHead paragraph')
+    const before = new Map([[path, 'Aa']])
+    const after = new Map([[path, 'BB']])
+    inc.noteFull(source, before)
+    expect(await inc.prebuild(source, before)).toBe(true)
+    inc.noteFull(source, after)
+    expect(await inc.prebuild(source, after)).toBe(true)
+    expect(await inc.prebuild(source, after)).toBe(false)
+  })
+
   it('first compile is always a full compile', async () => {
     const r = await inc.compile(doc('Tail body.'))
     expect(r.incremental).toBe(false)
