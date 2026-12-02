@@ -1139,13 +1139,13 @@ export class WasmTexPdftexEngine extends BaseWorkerEngine<WorkerMessage> impleme
     }
   }
 
-  private async currentPreambleKey(): Promise<string | null> {
+  private async currentPreambleProof(): Promise<{ key: string; source: string } | null> {
     if (!this.preambleCache || !this.engineBuildId || !this.preambleMirrorRevision) return null
     const source = this.sources.get(this.mainFileName)
     if (!source) return null
     const split = extractPreamble(source)
     if (!split) return null
-    return durablePreambleKey(
+    const key = await durablePreambleKey(
       {
         engineBuildId: this.engineBuildId,
         mirrorRevision: this.preambleMirrorRevision,
@@ -1155,12 +1155,15 @@ export class WasmTexPdftexEngine extends BaseWorkerEngine<WorkerMessage> impleme
       },
       split.preamble,
     )
+    return { key, source: split.preamble }
   }
 
   private async restorePersistentPreamble(): Promise<string | null> {
     if (!this.preambleSnapshotEnabled || !this.preambleCache) return null
-    const key = await this.currentPreambleKey()
-    if (!key || key === this.loadedPreambleKey || key === this.attemptedPreambleKey) return key
+    const proof = await this.currentPreambleProof()
+    if (!proof) return null
+    const { key, source } = proof
+    if (key === this.loadedPreambleKey || key === this.attemptedPreambleKey) return key
     this.attemptedPreambleKey = key
     const snapshot = await this.preambleCache.load(key).catch(() => null)
     if (!snapshot || !(await this.dependenciesMatch(snapshot.projectDependencies))) return key
@@ -1170,6 +1173,7 @@ export class WasmTexPdftexEngine extends BaseWorkerEngine<WorkerMessage> impleme
         cmd: 'loadpreamblesnapshot',
         format,
         hash: snapshot.workerHash,
+        source,
         inputFiles: snapshot.inputFiles,
       },
       'cmd:loadpreamblesnapshot',

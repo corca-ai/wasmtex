@@ -1,14 +1,17 @@
 import { test, expect } from '@playwright/test'
 
 test.setTimeout(120_000)
+const texliveVersion = process.env.TEXLIVE_VERSION === '2026' ? '2026' : '2025'
 
 test.describe('BibTeX Integration', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/')
-    await expect(page.locator('#status')).toHaveText(/Ready/, { timeout: 30_000 })
-  })
-
   test('compiles with BibTeX references', async ({ page }) => {
+    const packageYears = new Set<string>()
+    page.on('request', request => {
+      const year = new URL(request.url()).pathname.match(/\/(2025|2026)\/pdftex\//)?.[1]
+      if (year) packageYears.add(year)
+    })
+    await page.goto(`/?tl=${texliveVersion}`)
+    await expect(page.locator('#status')).toHaveText(/Ready/, { timeout: 30_000 })
     const bibContent = `
 @article{knuth1984,
   author = {Knuth, Donald E.},
@@ -61,5 +64,6 @@ As shown in \\cite{knuth1984}, TeX is great.
       return await window.__engine.readFile('main.bbl')
     })
     expect(bblContent?.toLowerCase()).toContain('literate programming')
+    expect([...packageYears]).toEqual([texliveVersion])
   })
 })

@@ -382,11 +382,13 @@ function invalidatePreambleForWrite(filename) {
     self._preambleFmtData = null;
     self._preambleInputFiles = null;
     self._preambleHash = "";
+    self._preambleSource = null;
 }
 
 // --- Preamble snapshot -------------------------------------------------------
 
 self._preambleHash = "";
+self._preambleSource = null;
 self._preambleFmtData = null;
 self._preambleInputFiles = null;
 self._fmtIsNative = false;    // true only when base format was built by our WASM binary
@@ -413,7 +415,7 @@ function extractPreamble(texSource) {
     }
 }
 
-// Simple string hash (djb2 variant). Returns a base-36 string.
+// Legacy wire/cache metadata only. Exact preamble text owns cache admission.
 function simpleHash(str) {
     var h = 0;
     for (var i = 0; i < str.length; i++) {
@@ -838,8 +840,7 @@ async function compileLaTeXRoutine(data, started, timings) {
     var split = texSource ? extractPreamble(texSource) : null;
 
     if (split && self._fmtIsNative && self._preambleSnapshotEnabled) {
-        var hash = simpleHash(split.preamble);
-        if (hash === self._preambleHash && self._preambleFmtData) {
+        if (split.preamble === self._preambleSource && self._preambleFmtData) {
             // Preamble cache HIT — reuse cached preamble format
             usedPreamble = true;
         } else {
@@ -850,7 +851,8 @@ async function compileLaTeXRoutine(data, started, timings) {
             phaseTimings.preambleBuildMs += fmtBuildMs;
             if (fmt) {
                 self._preambleFmtData = fmt;
-                self._preambleHash = hash;
+                self._preambleHash = simpleHash(split.preamble);
+                self._preambleSource = split.preamble;
                 usedPreamble = true;
                 preambleRebuilt = true;
                 prepareExecutionContext();
@@ -947,6 +949,7 @@ async function compileLaTeXRoutine(data, started, timings) {
         self._preambleFmtData = null;
         self._preambleInputFiles = null;
         self._preambleHash = "";
+        self._preambleSource = null;
         usedPreamble = false;
 
         prepareExecutionContext();
@@ -996,6 +999,7 @@ async function compileLaTeXRoutine(data, started, timings) {
         self._preambleFmtData = null;
         self._preambleInputFiles = null;
         self._preambleHash = "";
+        self._preambleSource = null;
         hcDrop();
         return compileLaTeXRoutine(data, routineStart, phaseTimings);
     }
@@ -1524,19 +1528,25 @@ self["onmessage"] = function(ev) {
             self._preambleFmtData = null;
             self._preambleInputFiles = null;
             self._preambleHash = "";
+            self._preambleSource = null;
         }
         self.postMessage({ "result": "ok", "cmd": "setpreamblesnapshot" });
     } else if (cmd === "loadpreamblesnapshot") {
         var preambleFormat = data["format"] ? new Uint8Array(data["format"]) : null;
         var preambleHash = data["hash"];
+        var preambleSource = data["source"];
+        // The host binds this exact text to the durable SHA-256 key and dependencies.
+        // Old callers without text evidence safely miss and rebuild on first compile.
         var preambleInputs = data["inputFiles"];
         var validPreamble = self._preambleSnapshotEnabled && preambleFormat &&
             self._fmtData && preambleFormat.length >= self._fmtData.length * 0.5 &&
             typeof preambleHash === "string" && preambleHash.length > 0 &&
+            typeof preambleSource === "string" && simpleHash(preambleSource) === preambleHash &&
             Array.isArray(preambleInputs);
         if (validPreamble) {
             self._preambleFmtData = preambleFormat;
             self._preambleHash = preambleHash;
+            self._preambleSource = preambleSource;
             self._preambleInputFiles = preambleInputs.slice();
         }
         self.postMessage({
@@ -1589,6 +1599,7 @@ self["onmessage"] = function(ev) {
         self._preambleFmtData = null;
         self._preambleInputFiles = null;
         self._preambleHash = "";
+        self._preambleSource = null;
     } else if (cmd === "buildcheckpoint") {
         buildCheckpointRoutine(data);
     } else if (cmd === "compilefromcheckpoint") {

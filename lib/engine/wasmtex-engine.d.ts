@@ -244,7 +244,7 @@ export declare class WasmTexPdftexEngine extends BaseWorkerEngine<WorkerMessage>
     dropHeapCheckpoints(ids?: string[]): Promise<void>;
     private runCompile;
     private validPhaseTimings;
-    private currentPreambleKey;
+    private currentPreambleProof;
     private restorePersistentPreamble;
     private dependenciesMatch;
     private persistPreambleSnapshot;

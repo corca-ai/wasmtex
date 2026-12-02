@@ -105,6 +105,7 @@ describe('WasmTexPdftexEngine persistent preamble cache', () => {
   afterEach(() => vi.unstubAllGlobals())
   class PreambleTestEngine extends WasmTexPdftexEngine {
     loadCalls = 0
+    loadedSource: unknown
 
     markReady(): void {
       this.status = 'ready'
@@ -116,7 +117,10 @@ describe('WasmTexPdftexEngine persistent preamble cache', () => {
         postMessage: (message: unknown) => {
           const command = (message as { cmd?: string }).cmd
           if (!command) return
-          if (command === 'loadpreamblesnapshot') this.loadCalls++
+          if (command === 'loadpreamblesnapshot') {
+            this.loadCalls++
+            this.loadedSource = (message as { source?: unknown }).source
+          }
           const reply: WorkerReply =
             command === 'compilelatex' ? compileReply : { cmd: command, result: 'ok' }
           this.dispatchWorkerMessage(reply as never, noop, noop)
@@ -212,6 +216,7 @@ describe('WasmTexPdftexEngine persistent preamble cache', () => {
     await writeProject(matching, 'STYLE-A')
     await matching.compile()
     expect(matching.loadCalls).toBe(1)
+    expect(matching.loadedSource).toBe(source.slice(0, source.indexOf('\\begin{document}')))
     matching.setMainFile('main.tex')
     await matching.compile()
     expect(matching.loadCalls).toBe(1)

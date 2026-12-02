@@ -10,12 +10,6 @@ import { configurePdfjsWorker } from './viewer/pdf-viewer'
 import { WasmTex } from './wasmtex'
 import './styles.css'
 
-// Start warmup immediately — fetches TeX Live files in parallel while
-// Monaco and the rest of the UI loads. Skipped when the built-in persistent
-// cache (`?cache=1`) is active, since the durable cache seeds the engine and a
-// network warmup on every load would defeat the "near-zero fetches" goal.
-const persistentCacheRequested = new URLSearchParams(window.location.search).get('cache') === '1'
-const warmupPromise: Promise<WarmupCache> | null = persistentCacheRequested ? null : warmup()
 const WARMUP_TIMEOUT_MS = 8_000
 
 // Configure workers for the demo app — must happen before WasmTex is created
@@ -69,6 +63,13 @@ function readDemoConfig(): DemoConfig {
 
   return { texliveVersion, project, persistentCache, incremental }
 }
+
+// Warmup and the engine must use the same selected annual package set. Start
+// fetching during UI setup, except when the durable cache already seeds it.
+const initialConfig = readDemoConfig()
+const warmupPromise: Promise<WarmupCache> | null = initialConfig.persistentCache
+  ? null
+  : warmup({ texliveVersion: initialConfig.texliveVersion })
 
 function setDemoParam(key: string, value: string | null): void {
   const url = new URL(window.location.href)
@@ -275,7 +276,7 @@ async function getWarmupCache(): Promise<WarmupCache | undefined> {
 }
 
 async function start() {
-  const config = readDemoConfig()
+  const config = initialConfig
 
   let files: Record<string, string | Uint8Array> | undefined
 

@@ -11,13 +11,15 @@ import { MAKEINDEX_FILES } from './golden-corpus'
 test.setTimeout(120_000)
 
 const APP_URL = 'http://localhost:6001'
+const texliveVersion = process.env.TEXLIVE_VERSION === '2026' ? '2026' : '2025'
+const texliveUrl = process.env.TEXLIVE_URL
 
 test('\\printindex produces a populated index (client makeindex, no server)', async ({ page }) => {
-  await page.goto(APP_URL)
+  await page.goto(`${APP_URL}/?tl=${texliveVersion}`)
   const out = await page.evaluate(
-    async ({ files }) => {
+    async ({ files, texliveVersion, texliveUrl }) => {
       const { WasmTexCompiler } = await import('/src/headless.ts')
-      const c = new WasmTexCompiler({ texliveVersion: '2025', engine: 'pdflatex', files })
+      const c = new WasmTexCompiler({ texliveVersion, texliveUrl, engine: 'pdflatex', files })
       try {
         await c.init()
         const r = await c.compile()
@@ -28,7 +30,7 @@ test('\\printindex produces a populated index (client makeindex, no server)', as
         c.dispose()
       }
     },
-    { files: MAKEINDEX_FILES },
+    { files: MAKEINDEX_FILES, texliveVersion, texliveUrl },
   )
 
   expect(out.success, 'compile failed').toBe(true)

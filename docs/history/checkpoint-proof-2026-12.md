@@ -52,6 +52,19 @@ proofs retain source references; a host's worker snapshot budget does not includ
 those strings. The optimization removes repeated JS hashing and transient
 prefix slicing rather than shrinking engine heaps.
 
+An additional retention probe deliberately keeps 16 different paragraph
+boundaries from successive 1 MiB versions of one main file, editing only its
+suffix. Run `node --expose-gc scripts/bench-checkpoint-source-retention.mjs
+<built-module>` against each bundle. On the same macOS/Node toolchain, V8's
+sliced strings retained 15 MiB more external string storage than the legacy
+fingerprints. That difference reached a plateau at 16 checkpoints and stayed
+flat through 100 captures; reset returned both processes to the same external
+allocation level. Allocator RSS did not immediately fall after reset. These
+external bytes are absent from `heapUsed` in the table above. Exact source
+evidence trades this possible retention cost for collision-free admission;
+neither the SDK microbenchmark nor the separate auxiliary snapshot savings
+establishes that every document's total memory use decreases.
+
 Whole-book screening used:
 
 ```sh

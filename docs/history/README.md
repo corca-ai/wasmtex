@@ -7,6 +7,8 @@ level up, starting with the [documentation index](../README.md).
 
 | Record | Scope | Current guide |
 | --- | --- | --- |
+| [Exact cached and rerun state](state-evidence-2026-12.md) | Three native hash-collision regressions, persistent import compatibility and bounded rerun termination. | [Engine runtime](../engine.md) |
+| [Checkpoint scanning and auxiliary snapshots](checkpoint-memory-2026-12.md) | Exact predicates and restore proofs, annual native/browser output, initialization, book-edit and memory costs. | [Compile performance](../compile-performance.md) |
 | [Checkpoint source proofs](checkpoint-proof-2026-12.md) | Collision and delayed-response regressions, Lean/TLC checks, SDK validation cost and book output comparison. | [Formal verification](../formal-verification.md) |
 | [TeX Live run files and Metafont fonts](tex-runtime-files-2026-11.md) | Why mid-cycle mirrors were published, the comparison with real `mktexpk`, list stages and build traps. | [Mirror operations](../texlive-mirror-operations.md) |
 | [LuaLaTeX heap checkpoints](luatex-heap-checkpoints-2026-11.md) | Selective Asyncify for LuaHBTeX, stack guard, engine page limit, preview/compile timings, annual artifacts and source. | [Compiler API](../compiler-api.md#luatex-heap-checkpoints) |

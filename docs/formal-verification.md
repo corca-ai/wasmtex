@@ -48,6 +48,34 @@ hash-collision admission and stale completion after invalidation, respectively.
 The corrected configuration exhausts its reachable finite state graph. This is
 bounded model checking, not an unbounded proof of the JavaScript lifecycle.
 
+## Other source-state decisions
+
+Preamble reuse now compares exact preamble text. Format checkpoints serialize
+the exact head, included inputs and non-TeX assets as sorted JSON tuples, so
+field delimiters and finite hash collisions cannot merge distinct evidence.
+The rerun controller retains the exact supplied state instead of its hash.
+These changes retain text outside the engine checkpoint byte budget; JSON
+serialization, string equality and dependency discovery remain trusted code.
+Persistent preamble keys and dependency digests still rely on SHA-256; this is
+not a proof of cryptographic injectivity or serialized format validity.
+
+[`RerunConvergence.tla`](../verification/checkpoints/RerunConvergence.tla) follows
+the branches of `RerunController.decide`: convergence, the rerun limit, repeated
+state, and a changed auxiliary file. Three states (two with a legacy collision)
+and a limit of three reruns bound the model. TLC checks that a no-progress stop
+requires equal supplied states and that a run terminates under weak fairness of
+decision calls. The legacy configuration must produce a counterexample. This
+does not prove that a supplied semantic trace describes all TeX state, nor that
+the engine itself terminates or reaches mathematically settled references.
+
+The annual [`state-source-evidence`](../e2e/state-source-evidence.spec.ts) browser
+test uses the built SDK and real engines. It checks preamble edits, persistent
+restore, format checkpoint reuse after a head edit, and an `Aa` → `BB` → `CC`
+label sequence which the old hash comparison stopped at `BB`. These behavioral
+checks connect the scoped model to the implementation.
+The [state-evidence record](history/state-evidence-2026-12.md) preserves the
+negative reproductions, compatibility check and retained-text costs.
+
 ## Exact checkpoint memory comparisons
 
 [`WordBatch.lean`](../verification/checkpoints/WordBatch.lean) proves the two

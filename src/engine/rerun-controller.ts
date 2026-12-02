@@ -1,5 +1,3 @@
-import { simpleHash } from './preamble-utils'
-
 /** Whether the compile log asks for another LaTeX pass (cross-refs / bib). */
 export function needsRerun(log: string): boolean {
   return (
@@ -23,7 +21,7 @@ export interface RerunDecision {
 /**
  * Decides whether to auto-rerun the LaTeX compile to resolve cross-references,
  * and — crucially — guarantees termination. It caps the number of reruns and
- * detects non-convergence: if the cross-reference state (a hash of the `.aux` /
+ * detects non-convergence: if the supplied cross-reference state (`.aux` /
  * semantic trace) stops changing while the log still asks for a rerun, the
  * document is oscillating or stuck, so we stop instead of thrashing.
  */
@@ -41,7 +39,7 @@ export class RerunController {
 
   /**
    * @param log        the compile log for the just-finished pass
-   * @param signature  a hash of the cross-reference state (aux / trace); use
+   * @param signature  exact cross-reference state evidence (aux / trace); use
    *                   {@link signatureOf} if you only have the raw content
    */
   decide(log: string, signature: string, auxiliaryChanged = false): RerunDecision {
@@ -63,7 +61,7 @@ export class RerunController {
   }
 }
 
-/** Hash the cross-reference content (semantic trace or `.aux`) into a signature. */
+/** Keep exact state evidence: a fingerprint collision cannot establish no progress. */
 export function signatureOf(content: string | undefined): string {
-  return simpleHash(content ?? '')
+  return content ?? ''
 }

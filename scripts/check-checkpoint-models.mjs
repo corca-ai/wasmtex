@@ -15,15 +15,22 @@ if (createHash('sha256').update(readFileSync(jar)).digest('hex') !==
   throw new Error('TLC jar does not match the pinned 1.8.0 release')
 const state = mkdtempSync(join(tmpdir(), 'wasmtex-tlc-'))
 try {
-  for (const [config, succeeds] of [['CheckpointLifecycle', true], ['LegacyHash', false], ['LegacyGeneration', false]]) {
+  const models = [
+    ['CheckpointLifecycle', 'CheckpointLifecycle', null],
+    ['LegacyHash', 'CheckpointLifecycle', 'HeldProofsMatch'],
+    ['LegacyGeneration', 'CheckpointLifecycle', 'NoStaleCompletion'],
+    ['RerunConvergence', 'RerunConvergence', null],
+    ['LegacyRerunHash', 'RerunConvergence', 'NoFalseNoProgress'],
+  ]
+  for (const [config, module, counterexample] of models) {
     const result = spawnSync(process.env.JAVA ?? 'java', ['-XX:+UseParallelGC', '-cp', resolve(jar), 'tlc2.TLC',
       '-noGenerateSpecTE', '-workers', '1', '-metadir', join(state, config), '-config', `${config}.cfg`,
-      'CheckpointLifecycle.tla'], { cwd: folder, encoding: 'utf8', timeout: 120_000 })
+      `${module}.tla`], { cwd: folder, encoding: 'utf8', timeout: 120_000 })
     const log = `${result.stdout ?? ''}${result.stderr ?? ''}`
     process.stdout.write(log)
-    if (result.error || (succeeds
+    if (result.error || (counterexample === null
       ? result.status !== 0 || !log.includes('Model checking completed. No error has been found.')
-      : result.status !== 12 || !/Invariant (NoStaleCompletion|HeldProofsMatch) is violated/.test(log)))
+      : result.status !== 12 || !log.includes(`Invariant ${counterexample} is violated`)))
       throw new Error(`Unexpected TLC result for ${config}: ${result.error ?? result.status}`)
   }
 } finally {
