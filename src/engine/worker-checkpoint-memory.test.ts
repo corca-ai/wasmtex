@@ -132,8 +132,9 @@ it('matches scalar byte selection and sharing through sparse edits, reversion an
     const actual = runInContext('hcSparseImage()', scope)
     expect(actual.length).toBe(live.length)
     expect(actual.bytes).toBe(expected.length * 4096)
-    expect(actual.pages).toEqual(expected)
+    expect(actual.pages.map((page: Page) => page.at)).toEqual(expected.map((page) => page.at))
     for (const [i, expectedPage] of expected.entries()) {
+      expect(Buffer.compare(actual.pages[i].data, expectedPage.data)).toBe(0)
       if (held.some((image) => image.pages.some((page) => page.data === expectedPage.data)))
         expect(actual.pages[i].data).toBe(expectedPage.data)
     }
