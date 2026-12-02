@@ -1,10 +1,10 @@
 {
   "schemaVersion": 3,
   "texliveYear": "2026",
-  "distributionProfileId": "2026-20261202-a67ed2c",
+  "distributionProfileId": "2026-20261203-6890bd2",
   "discovery": {
     "name": "2026-latest",
-    "profileId": "2026-20261202-a67ed2c",
+    "profileId": "2026-20261203-6890bd2",
     "frozenAtFinal": false
   },
   "profiles": [
@@ -1054,6 +1054,48 @@
         "correspondingSourceSha256": "ffaf4a0e5cda77005cda8f3e16327c8395753e91eb5d7d5db28bba7f4fa5bf85",
         "buildRuns": {
           "pdftex-bibtex": 46878511916,
+          "bibtex8": 46858837423,
+          "makeindex": 46858837518,
+          "xetex": 46555553003,
+          "luahbtex": 42000920633,
+          "metafont": 42000936556
+        }
+      },
+      "qualification": {
+        "browserGoldens": 7,
+        "nodeBrowserParity": 7,
+        "representativeEngines": [
+          "pdflatex",
+          "xelatex",
+          "lualatex"
+        ]
+      }
+    },
+    {
+      "id": "2026-20261203-6890bd2",
+      "label": "TeX Live 2026 latest (2026-08-26, engine 6890bd2)",
+      "snapshot": "2026-08-26",
+      "snapshotDate": "2026-08-26",
+      "mirror": {
+        "revision": "2026-d26706764b740276",
+        "provenanceSha256": "4ea93f54f4a12530ecf1565b03f6d223ce3434a28c4e3e5c705930e957ff9451",
+        "url": "https://texlive.corca.ai/snapshots/2026-d26706764b740276/2026/",
+        "objects": 177317
+      },
+      "engine": {
+        "releaseId": "2026-6890bd20ebd9bc85",
+        "tag": "engine-2026-6890bd20ebd9bc85",
+        "sourceRevisions": [
+          "0dddc924cc6e69bd2a4b4630e02efe414f84515e",
+          "4a149249975a5d0b50781730d116f9175ec5455f",
+          "734bd67a95d2bdf1ede6889c75ccd16ca084316a",
+          "a97db8a62ed86b118bcfcc8784b7752aa8e988ac",
+          "ae3d29ffb1d4e16a562d0643f7263fbc2fdc39c8",
+          "c8b5f0d1c50d67e917a150b1334ab5ff03d8ae96"
+        ],
+        "correspondingSourceSha256": "e68e68206fa2a2c2e472ceb3f79eb28fb560447be4eb07464f70248a967a0032",
+        "buildRuns": {
+          "pdftex-bibtex": 46926825418,
           "bibtex8": 46858837423,
           "makeindex": 46858837518,
           "xetex": 46555553003,
