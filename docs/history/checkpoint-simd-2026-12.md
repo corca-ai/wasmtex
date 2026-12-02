@@ -1,0 +1,184 @@
+# Sparse checkpoint search and sibling ownership, December 2026
+
+This record compares the checkpoint/state release at
+`7000f2ee1d74b06aedc741ff281e4fac35d2dc11` with the SIMD controller at
+`ae3d29ffb1d4e16a562d0643f7263fbc2fdc39c8`, then records the SDK ownership
+headless corrections through `69f03b68e73876a75803ba23355795fa6e2d0ad0` and
+editor input ownership at `1f732ea05ee7ffd641239d83a65060e8b16ff402`.
+[Compile performance](../compile-performance.md) owns current decisions;
+[formal verification](../formal-verification.md) owns proof boundaries.
+Raw reports belong to the linked Actions artifacts and ignored `report/`.
+
+## Decision and mechanism
+
+Keep the read-only SIMD search for occupied 4 KiB pages, both when capturing a
+sparse checkpoint and when clearing memory before restoring one. The original
+eight-word exact comparisons still select shared immutable pages. Reset writes
+only occupied pages, leaving already-zero memory untouched; a partial leading
+page retains byte-fill behavior. Unsupported SIMD or unsupported extents keep
+the previous scalar implementation. Capacity, checkpoint count/byte budgets,
+native TeX code, ABI and formats remain unchanged.
+
+The motivating Chromium profile sampled about 3,068 ms in `hcSparseImage` over
+a 24-chapter, 24-section book with repeated edits. Instrumented captures spent
+about 159 ms building page candidates versus 3,176 ms searching/comparing bytes
+across 96 captures. The approximately 410 MiB extent contained only about
+44.5 MiB of occupied pages. These are diagnostic observations, not release timing.
+
+The 121-byte scanner examines 64 bytes per iteration and returns the containing
+page or the length sentinel. Caching by `WebAssembly.Memory`, rather than its
+replaceable buffer, preserves memory-growth behavior. Avoiding stores into
+untouched regions can preserve operating-system zero-page sharing; it does not
+shrink the WASM extent or the live checkpoint budget.
+
+## Exact artifacts
+
+| Annual line | Baseline engine | Candidate engine | Native build | Source build |
+| --- | --- | --- | --- | --- |
+| 2025 | `2025-085679f90ef15c15` | `2025-8c6e06bfa485b81a` | [46926821548](https://github.com/corca-ai/wasmtex/actions/runs/46926821548) | [46928284095](https://github.com/corca-ai/wasmtex/actions/runs/46928284095) |
+| 2026 | `2026-a67ed2c033d192f0` | `2026-6890bd20ebd9bc85` | [46926825418](https://github.com/corca-ai/wasmtex/actions/runs/46926825418) | [46929730969](https://github.com/corca-ai/wasmtex/actions/runs/46929730969) |
+
+Both source builds used the fixed controller revision above with publication
+disabled during qualification. Their archive SHA-256 values are:
+
+- 2025: `7baa2ddc8b2b4c759469fbe1ebc2f51df8fa2021dceb2d15c332565bb3fb89b0`.
+- 2026: `e68e68206fa2a2c2e472ceb3f79eb28fb560447be4eb07464f70248a967a0032`.
+
+Each 42-file annual tree preserves 37 files byte for byte. Differences are the
+pdfTeX controller, the paired pdfTeX/BibTeX receipts, the license manifest and
+the asset manifest. In particular the paired build leaves BibTeX worker bytes
+unchanged. All native WASM, generated core JS, original format bytes and other
+engine families remain unchanged. Original format generation receipts are
+preserved rather than relabeled as newly generated formats. The immutable
+package mirrors remain `2025-2e1df8aa17d29d66` and `2026-d26706764b740276`.
+
+The pdfTeX worker grows from 106,817 to 109,073 bytes, and gzip-9 from 29,162 to
+29,973 bytes: +2,256 raw and +811 compressed bytes. Both annual raw controller
+ceilings move from 107,000 to 110,000 bytes to contain the scanner and selective
+reset. Native artifact budgets and capacities do not change.
+
+## Linux Chromium qualification
+
+[2025 qualification](https://github.com/corca-ai/wasmtex/actions/runs/46928277089)
+and [2026 qualification](https://github.com/corca-ai/wasmtex/actions/runs/46929728632)
+use Ubuntu 24.04, Node 24.22.3 and Chromium 145.0.7632.6. Each arm uses the same
+SDK at the controller revision, isolating engine changes. Four fresh-browser
+runs alternate baseline/candidate/candidate/baseline. Each compiles the
+24-by-24 synthetic book, with bibliography/index, 16 checkpoints and a 192 MiB
+retention allowance, followed by five chapter edits. Times below are means of
+two runs per arm, not confidence intervals or production percentiles.
+
+| Annual line | Initial compile, baseline / candidate (ms) | Mean warm edit, baseline / candidate (ms) | Warm change |
+| --- | ---: | ---: | ---: |
+| 2025 | 16,254.35 / 10,621.50 | 5,119.62 / 2,972.24 | −41.94% |
+| 2026 | 16,124.90 / 10,628.50 | 5,097.93 / 2,968.45 | −41.77% |
+
+Each edit's retained checkpoint bytes are exactly equal between arms, ranging
+from about 78 to 92 million bytes. PDF bytes, after removing only dates/document
+IDs, auxiliary files and diagnostics match at every step. Annual qualification
+also exercises root/nested entries, preloaded formats, fonts/microtype,
+cross-host output, bibliography/index rejection and recovery, checkpoint
+invalidation, and provisional/canonical output.
+
+Separate browser runs sample aggregate process-tree RSS every 100 ms. Their
+baseline/candidate peaks are 1,271.40 / 930.44 MiB for 2025 and
+1,277.75 / 930.32 MiB for 2026. There is one memory run per arm. Shared pages may
+be counted more than once and polling can miss peaks; these are not private
+memory, retained JS bytes, device budgets or application-wide savings.
+Timing comparisons exclude the sampling overhead.
+
+An isolated Linux Node 24.23.0 primitive with a 410 MiB heap and a dirty 4 MiB
+prefix measured about 457 versus 56 MiB RSS for full-fill versus selective reset.
+This supports the demand-paging explanation but is not a TeX/browser benchmark.
+macOS Chromium did not reproduce that RSS saving in its book experiment.
+
+## WebKit tradeoff and rejected variants
+
+On macOS arm64, WebKit 26.0 with checkpoints enabled improved initial/total
+book time but increased warm-edit time. A BAAB comparison measured a five-edit
+mean of 28,060.5 → 29,668 ms (+5.73%); an ABBA repeat measured
+25,655.5 → 26,682.5 ms (+4.00%). Initial plus five-edit totals fell by about
+9.5% and 11.6%, respectively. A separate scan-only versus selective-reset
+comparison showed a 4.51% warm increase. The full cause of the engine-time
+increase is not established; this is a retained cost, not a universal speedup.
+The local machine was not exclusively reserved for these experiments.
+
+CorTeX already uses plain pdfTeX on WebKit. A separate ABBA run with
+`--heap false` measured initial means 3,325.5 / 3,330 ms and five-edit means
+5,312 / 5,340 ms, with exact output preservation. That approximately 0.5%
+warm difference does not establish a meaningful gain or regression. It also
+does not qualify real iOS devices or prove whole-application typing latency.
+
+Grouping reset calls into 64 KiB regions did not establish a convincing
+improvement: 27,706.5 / 27,465 ms for five edits, with slightly slower initial
+time. It was not adopted. Clearing a contiguous occupied prefix was rejected
+before a whole-engine comparison: the last occupied page ended near 343 MiB,
+so that strategy would dirty large interior zero gaps despite retaining only
+about 45 MiB of actual page content. Neither prototype enters released assets.
+
+## SDK correctness and retained inputs
+
+The SDK at `69f03b6` addresses independently reproduced lifecycle failures:
+
+- Project replacement or cache flush could leave a figure cache referring to
+  PDFs removed from the main workspace. Entry changes could leave the tagged
+  export on the old entry, and project replacement could leave deleted inputs.
+  Workspace transitions now retire figure/export siblings and their caches.
+- Edits or disposal during asynchronous export setup/inspection could publish
+  stale results. Input generations now fence those continuations. Concurrent
+  export admission rejects the newcomer without cancelling the first owner.
+- Resubmitting a mutated `Uint8Array` could skip synchronization by object
+  identity. Both tagged exports and retained figure workers now forget the
+  path's synchronization evidence on explicit writes. Native PDF text tests
+  reproduce old content before the fix and require changed/repeated output.
+- Constructor configuration kept the initial file map alive after replacement.
+  Configuration now excludes that map. In the explicit-GC Node 24.22.1 probe,
+  replacing a 64 MiB binary input releases 64 MiB of ArrayBuffer storage; the
+  preceding SDK retained it. macOS allocator RSS did not fall equivalently.
+
+The browser editor had the same initial-map retention at `69f03b6`. A real
+Chromium component, without engine initialization, retained a replaced 64 MiB
+buffer after forced GC. At `1f732ea`, separating configuration from initial
+files lets the buffer's `WeakRef` clear while the new one-byte file and editor
+source remain intact. The regression fails before and passes after the fix.
+Only `lib/wasmtex2.js` changes in the rebuilt library; the full headless module
+closure is byte-identical, so this correction does not alter the recorded
+engine/host compile comparisons. This is object reachability evidence, not RSS.
+
+Sources without `%` now bypass comment-stripping regexes through the canonical
+helper and private accessible/TikZ scanners. A nine-trial microbenchmark of
+50 calls per trial on 1.2 MiB comment-free prose changed about 3.2–3.37 ms to
+0.019–0.020 ms per call; commented input stayed around 1.97 ms. This measures
+the helper, not a whole-compile speedup.
+
+Lean 4.30.0 proves the page search and exact zero-page reset over the modeled
+blocks, with standard axioms only. Actual WASM tests bridge those properties to
+the generated binary, scalar fallback, growth and immutable sharing. The sibling
+TLA+ model explores 162 distinct states with up to two transitions and one pending
+export, and requires legacy counterexamples to fail. It models ownership and
+publication epochs, not binary synchronization, PDF semantics or unbounded
+execution. The [formal guide](../formal-verification.md) states the full scope.
+
+## Reproduction
+
+The [qualification workflow](../../.github/workflows/checkpoint-memory-qualification.yml)
+owns exact annual composition, output checks and separate timing/RSS commands.
+Its `book_browser` input selects Chromium or WebKit, and `book_heap: false`
+selects the plain host policy. A whole-arm timeout also bounds an unresponsive
+browser process whose in-page timer cannot fire. RSS remains explicitly a
+separate Chromium observation. A local book arm uses:
+
+```sh
+node scripts/bench-book-edits.mjs --assets public \
+  --texlive-url https://texlive.corca.ai/snapshots/2026-d26706764b740276/2026/ \
+  --chapters 24 --sections 24 --checkpoints 16 --checkpoint-mib 192 \
+  --repetitions 5 --bib --out report/book-candidate
+node scripts/compare-book-edits.mjs report/book-baseline/report.json \
+  report/book-candidate/report.json
+node --expose-gc scripts/bench-project-input-retention.mjs --check
+```
+
+Use separate asset roots, alternate arm order, and preserve SDK/worker hashes
+from each report. Add `--browser webkit` for WebKit or `--heap false` for the
+plain path. Run memory sampling separately. A consumer must still qualify its
+own admission policy, templates, exact profiles and publication boundary.
