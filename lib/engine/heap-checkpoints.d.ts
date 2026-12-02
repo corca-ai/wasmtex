@@ -67,6 +67,8 @@ export declare class HeapCheckpointCompiler {
     private lastMain;
     private seq;
     private tick;
+    /** Invalidate in-flight resume results without reusing an earlier generation. */
+    private generation;
     constructor(engine: HeapCheckpointEngine, options?: HeapCheckpointOptions);
     get enabled(): boolean;
     /** Whether a resume's recorder lists every input it read. */

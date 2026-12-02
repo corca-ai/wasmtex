@@ -11,6 +11,23 @@ breaking changes are called out under **Changed** with a ⚠️ marker.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-02
+
+### Fixed
+
+- Compare checkpoint source prefixes and observed inputs exactly, preventing
+  colliding 32-bit hashes from preserving stale typeset text in a preview.
+- Reject in-flight checkpoint resume results after source invalidation or reset,
+  so delayed responses cannot resurrect discarded source proofs.
+
+### Changed
+
+- Avoid repeated source hashing and line scans during checkpoint validation.
+  Existing engine, format and mirror artifacts remain unchanged.
+- Check the prefix optimization with Lean 4 and a UTF-16 implementation corpus,
+  and check bounded checkpoint lifecycle invariants and known counterexamples
+  with TLA+/TLC in CI.
+
 ## [0.1.1] - 2026-12-01
 
 ### Added

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { CompileResult } from '../types'
+import type { CompileResult, HeapCheckpointRecord } from '../types'
+import { hashString } from './checkpoint-boundaries'
 import {
   checkpointLineForEdit,
   HeapCheckpointCompiler,
@@ -132,6 +133,141 @@ class FakeEngine implements HeapCheckpointEngine {
     this.dropped.push(ids ?? ['*'])
   }
 }
+
+function checkpointResult(heapCheckpoints: HeapCheckpointRecord[]): CompileResult {
+  return {
+    success: true,
+    pdf: new Uint8Array([1]),
+    log: '',
+    errors: [],
+    compileTime: 1,
+    synctex: null,
+    heapCheckpoints,
+  }
+}
+
+describe('exact checkpoint source evidence', () => {
+  const main = `${PRE}\\input{chapter}\n\\end{document}\n`
+  const chapter = 'Aa\n\nSecond paragraph.\n'
+  function prepared() {
+    const engine = new FakeEngine()
+    const hc = new HeapCheckpointCompiler(engine, { minHeadBytes: 0 })
+    const files = new Map([
+      ['main.tex', main],
+      ['chapter.tex', chapter],
+      ['read.tex', 'Aa'],
+    ])
+    const result = checkpointResult([
+      {
+        id: 'inside',
+        path: 'chapter.tex',
+        line: 3,
+        bytes: 100,
+        ms: 0,
+        inputs: ['/work/main.tex', '/work/chapter.tex', '/work/read.tex'],
+        inputsComplete: true,
+        prefixSafe: true,
+      },
+    ])
+    hc.noteFull(main, files, result)
+    return { hc, engine, files, result }
+  }
+
+  it('rejects colliding chapter prefixes, including invalidation before preview selection', () => {
+    const { hc, files } = prepared()
+    const changed = chapter.replace('Aa', 'BB')
+    expect(hashString(chapter)).toBe(hashString(changed))
+    files.set('chapter.tex', changed)
+    expect(hc.previewCheckpoint(main, files)).toBeUndefined()
+    hc.invalidateFile('chapter.tex', changed)
+    expect(hc.held).toEqual([])
+  })
+
+  it('rejects colliding previously read inputs', async () => {
+    const { hc, files } = prepared()
+    expect(hashString('Aa')).toBe(hashString('BB'))
+    files.set('read.tex', 'BB')
+    expect(hc.previewCheckpoint(main, files)).toBeUndefined()
+    expect(await hc.tryResume(main, files)).toBeNull()
+  })
+
+  it('matches exact line-and-prefix admission across generated UTF-16 edits', () => {
+    let seed = 42
+    const next = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      return seed
+    }
+    const units = ['A', 'B', '\n', '\r', '\ud800', '\udfff', '한', '\u0000']
+    for (let iteration = 0; iteration < 300; iteration++) {
+      const body = Array.from({ length: 30 }, () => units[(next() >>> 16) % units.length]).join('')
+      const original = `${PRE}${body}\nTail\n`
+      const line = 1 + (next() % lineOfOffset(original, original.length))
+      const start = lineStartOffset(original, line)
+      const engine = new FakeEngine()
+      const hc = new HeapCheckpointCompiler(engine, { minHeadBytes: 0 })
+      hc.noteFull(original, new Map(), {
+        success: true,
+        pdf: new Uint8Array([1]),
+        log: '',
+        errors: [],
+        compileTime: 1,
+        synctex: null,
+        heapCheckpoints: [{ id: 'generated', line, bytes: 1, ms: 0, inputs: [] }],
+      })
+      const edit = next() % (original.length + 1)
+      for (const changed of [
+        original,
+        original.slice(0, edit),
+        `${original.slice(0, edit)}X${original.slice(edit + 1)}`,
+        `${original}extra\n`,
+      ]) {
+        const newStart = lineStartOffset(changed, line)
+        const expected =
+          newStart === start && changed.slice(0, newStart) === original.slice(0, start)
+        expect(
+          hc.previewCheckpointForEdit(
+            changed,
+            new Map([['main.tex', changed]]),
+            'main.tex',
+            changed.length,
+          ),
+        ).toBe(expected ? 'generated' : undefined)
+      }
+    }
+  })
+
+  it('keeps cloned evidence independent when the parent drops a changed input', () => {
+    const { hc, files } = prepared()
+    const child = hc.cloneForEngine(new FakeEngine())
+    hc.invalidateFile('read.tex', 'BB')
+    expect(hc.held).toEqual([])
+    expect(child.previewCheckpoint(main, files)).toBe('inside')
+    files.set('read.tex', 'BB')
+    expect(child.previewCheckpoint(main, files)).toBeUndefined()
+  })
+
+  it.each([
+    'reset',
+    'edit',
+  ] as const)('does not resurrect proofs after %s during resume', async (change) => {
+    const { hc, engine, files, result } = prepared()
+    let finish!: (result: CompileResult) => void
+    engine.compileFromHeapCheckpoint = () =>
+      new Promise((resolve) => {
+        finish = resolve
+      })
+    const pending = hc.tryResume(main, files)
+    if (change === 'reset') hc.reset()
+    else {
+      files.set('read.tex', 'new input')
+      hc.invalidateFile('read.tex', 'new input')
+    }
+    finish(result)
+    expect(await pending).toBeNull()
+    expect(hc.held).toEqual([])
+    expect(hc.previewCheckpoint(main, files)).toBeUndefined()
+  })
+})
 
 describe('HeapCheckpointCompiler', () => {
   const files = () => new Map([['chapter.tex', 'chapter']])
