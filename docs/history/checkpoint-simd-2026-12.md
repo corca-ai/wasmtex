@@ -259,3 +259,32 @@ releases SyncTeX, fallback sources and host callbacks. The real PDF.js regressio
 and a retained-viewer WeakRef probe cover both re-adoption and reference release.
 The TLA+ model now exposes its terminal-request assumption as a switch and
 requires the legacy switch to violate `DestroyedStaysEmpty`.
+
+A final host-lifetime check against `26d2544` created and destroyed three viewers
+while keeping their host mounted. All three remained reachable after repeated
+Chromium garbage collections, with and without first rendering a PDF. The empty
+page container still held its delegated listener, which captured the viewer.
+Destruction now detaches that owned node. Both regressions collect all three
+viewers, and all 22 actual editor/viewer ownership cases pass. This is object
+reachability evidence, not a claimed process-memory saving.
+
+### Final Linux proportional/private memory comparison
+
+The `26d2544` SDK was held fixed on both arms in a separate memory series with
+Chromium 145, Playwright 1.58.2, Node 24.13.0 and Ubuntu 24.04. The container image
+was `mcr.microsoft.com/playwright@sha256:6446946a1d9fd62d9ae501312a2d76a43ee688542b21622056a372959b65d63d`,
+with four CPUs, a 4 GiB memory limit and 1 GiB shared memory. Each annual line ran
+the same 24-by-24 book, bibliography/index, 16 checkpoints, 192 MiB allowance and
+five edits in baseline/candidate/candidate/baseline order. Both annual output
+comparisons pass across all four runs.
+
+Mean sampled peak proportional set size fell from 1,026.4 to 676.2 MiB (2025)
+and 1,044.1 to 707.2 MiB (2026), decreases of 34.1% and 32.3%. Mean sampled peak
+private memory fell from 982.7 to 628.4 MiB and 987.5 to 651.2 MiB, decreases
+of 36.1% and 34.1%. The sampler sums the browser process tree's `smaps_rollup`
+PSS and private clean/dirty/huge pages at intervals of at least 250 ms. PSS
+apportions shared pages. Sequential reads are not atomic and polling can miss
+short peaks; sampling also adds overhead, so this series supplies no new latency
+claim. It measures the synthetic browser corpus, not a whole-device or CorTeX
+application budget. The subsequent viewer-only host teardown does not change
+these headless compiler bytes or native engine inputs.

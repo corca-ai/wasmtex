@@ -668,6 +668,8 @@ export class PdfViewer {
     this.pageSizes = []
     const canvases = Array.from(this.pagesContainer.querySelectorAll('canvas'))
     this.pagesContainer.replaceChildren()
+    // The delegated listener captures this viewer; detach its owner from the host.
+    this.pagesContainer.remove()
     this.pageRenderer.recycle(canvases)
     this.pageRenderer.destroy()
     this.controlsEl.remove()

@@ -5,6 +5,7 @@ import type { SynctexData } from '../src/synctex/synctex-parser'
 import type { PdfViewer } from '../src/viewer/pdf-viewer'
 
 type ProbeScope = typeof globalThis & {
+  viewerLifetime: WeakRef<PdfViewer>[]
   navigationOwnership: { viewer: PdfViewer; data: WeakRef<SynctexData>; handler: WeakRef<() => void> }
 
   canvasOwnership: {
@@ -188,4 +189,34 @@ test('destroyed viewers release navigation data and ignore late callback registr
     await page.evaluate(() => (globalThis as ProbeScope).navigationOwnership.viewer.destroy())
     await session.detach()
   }
+})
+
+for (const render of [false, true]) test(`destroyed viewers can be collected while their host remains mounted (rendered: ${render})`, async ({ page }) => {
+  const doc = await PDFDocument.create()
+  doc.addPage([200, 100]).drawText('Viewer lifetime', { x: 10, y: 50, size: 12 })
+  const input = [...await doc.save()]
+  await page.evaluate(async ({ input, render }) => {
+    const { PdfViewer } = await import('/src/viewer/pdf-viewer.ts')
+    const pdfjs = await import('/e2e/fixtures/pdfjs.ts')
+    pdfjs.GlobalWorkerOptions.workerSrc = '/test-pdf.worker.mjs'
+    const host = document.querySelector<HTMLElement>('#preview')!
+    const viewers: WeakRef<PdfViewer>[] = []
+    for (let i = 0; i < 3; i++) {
+      const viewer = new PdfViewer(host)
+      if (render) await viewer.render(Uint8Array.from(input))
+      viewers.push(new WeakRef(viewer))
+      viewer.destroy()
+    }
+    ;(globalThis as ProbeScope).viewerLifetime = viewers
+  }, { input, render })
+  const session = await page.context().newCDPSession(page)
+  try {
+    await expect.poll(async () => {
+      await session.send('HeapProfiler.collectGarbage')
+      return page.evaluate(() => ({
+        hostMounted: document.querySelector('#preview')!.isConnected,
+        retained: (globalThis as ProbeScope).viewerLifetime.filter(ref => ref.deref()).length,
+      }))
+    }).toEqual({ hostMounted: true, retained: 0 })
+  } finally { await session.detach() }
 })

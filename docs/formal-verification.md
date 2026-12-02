@@ -90,6 +90,9 @@ painted color and latest width; newer-PDF and destroy controls still cancel it.
 A render requested after destruction must not revive its PDF or toolbar. A
 separate GC probe retains the viewer while verifying that its retired SyncTeX
 data and host callbacks become unreachable, including late registrations.
+Another probe drops the viewer after destruction while its host stays mounted;
+removing the owned page container releases the delegated listener that would
+otherwise retain it. Garbage collection is browser evidence, outside the model.
 
 ## Other source-state decisions
 

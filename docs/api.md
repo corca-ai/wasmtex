@@ -239,7 +239,9 @@ request or viewer destruction still supersedes the older load.
 Offscreen canvas reuse retains at most two canvases and 16 MiB of RGBA pixels.
 Shrinking a document releases surplus pixel stores; displayed pages remain
 rendered normally. `destroy()` releases the pool and prevents late paints from
-repopulating it. This bounds cached pixels, not total browser/GPU memory.
+repopulating it. It also detaches the viewer-owned page container, allowing the
+viewer to be collected even if the host element stays mounted. This bounds
+cached pixels, not total browser/GPU memory.
 
 | Method | Description |
 |--------|-------------|
