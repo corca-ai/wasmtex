@@ -74,7 +74,7 @@ jobs:
         run: |
           mkdir -p report
           NODE_COMPILE_SMOKE=1 CROSS_HOST_PARITY=1 npx vitest run src/engine/node-compile.smoke.test.ts src/engine/cross-host-parity.smoke.test.ts
-          node scripts/check-output-preservation.mjs --baseline "baseline/wasmtex/$TEXLIVE_YEAR" --candidate "public/wasmtex/$TEXLIVE_YEAR" --texlive-url "$TEXLIVE_URL" --texlive-version "$TEXLIVE_YEAR" --engine pdflatex --report report/output-preservation.json
+          node scripts/check-output-preservation.mjs --baseline baseline --candidate public --texlive-url "$TEXLIVE_URL" --texlive-version "$TEXLIVE_YEAR" --engine pdflatex --report report/output-preservation.json
       - name: Browser output and incremental lifecycle
         run: npx playwright test golden-output bibtex makeindex heap-checkpoints checkpoint-source-proof checkpoint-output-collision early-page-preview nested-output page-preview-fork tikz-multifile-checkpoint tikz-discovery-checkpoint --workers=1
       - name: Native auxiliary output and isolated timing
