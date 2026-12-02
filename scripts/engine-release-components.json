@@ -10,7 +10,7 @@
       "downloads": [
         {
           "id": "pdftex-bibtex",
-          "runId": 46555540713,
+          "runId": 46858836482,
           "artifacts": [
             "wasm-pdftex",
             "wasm-bibtex"
@@ -18,14 +18,14 @@
         },
         {
           "id": "bibtex8",
-          "runId": 46555204383,
+          "runId": 46858837423,
           "artifacts": [
             "wasm-bibtex8"
           ]
         },
         {
           "id": "makeindex",
-          "runId": 42000961061,
+          "runId": 46858837518,
           "artifacts": [
             "wasm-makeindex"
           ]
@@ -79,7 +79,7 @@
       "downloads": [
         {
           "id": "pdftex-bibtex",
-          "runId": 46555545499,
+          "runId": 46858841747,
           "artifacts": [
             "wasm-pdftex-2026",
             "wasm-bibtex-2026"
@@ -87,14 +87,14 @@
         },
         {
           "id": "bibtex8",
-          "runId": 46555204383,
+          "runId": 46858837423,
           "artifacts": [
             "wasm-bibtex8-2026"
           ]
         },
         {
           "id": "makeindex",
-          "runId": 42000931105,
+          "runId": 46858837518,
           "artifacts": [
             "wasm-makeindex-2026"
           ]

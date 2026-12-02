@@ -14,6 +14,8 @@ gains from unchanged warm-edit CPU and records transfer/memory costs.
 | Area | Current implementation | Boundary / cost |
 | --- | --- | --- |
 | Checkpoint source validation | Exact immutable text evidence avoids repeated hashing and line-start scans. | Retains source references with each proof; no engine-memory reduction claim. See [formal verification](formal-verification.md). |
+| pdfTeX checkpoint scanning | Eight-word OR/XOR predicates batch zero and equality checks. | Preserves immutable block sharing and scalar tails; adds 334 gzip-9 bytes to the controller. |
+| Auxiliary initial snapshots | BibTeX, BibTeX8 and makeindex copy only the prefix through the last occupied 64-byte block. | A read-only SIMD scan proves the omitted suffix is zero; unsupported SIMD keeps full-copy behavior. Working capacity and reset semantics are unchanged. |
 | pdfTeX startup | Worker boot overlaps format, map and Bloom downloads; resolver helpers are bundled with the controller. | Installation still waits for worker readiness and preserves caller/durable warmup precedence. |
 | First pdfTeX dependency fetches | Capable workers accept bounded, parallel HTTP-response preparation inferred from literal source declarations. | No filesystem path or resolver alias exists before real demand. At most 128 requests, eight concurrent fetches, 8 MiB retained responses and a 1.5 s deadline; unused downloads are possible. Repeated compiles skip preparation. |
 | Initial PDF observation | An optional observer receives an independent first-successful-pass PDF while bibliography/references settle. | Provisional display only; final result, SyncTeX and dependency publication remain authoritative. No observer means no extra PDF copy. |
@@ -72,6 +74,12 @@ originals from transient dump allocations and records the rejected earlier delta
 auxiliary-snapshot and checkpoint-sharing implementations. The current bounded
 4 KiB checkpoint sharing uses exact immutable blocks across live states; it does
 not revive those earlier approaches.
+
+The [December snapshot qualification](history/checkpoint-memory-2026-12.md)
+records the annual checkpoint scanning and auxiliary snapshot comparison,
+including initialization, edit timings, physical-memory observations and transfer
+costs. [Formal verification](formal-verification.md) distinguishes the proved
+bit-vector/restore properties from the tested JavaScript/WASM implementation.
 
 ## Continuous page-prefix preview
 

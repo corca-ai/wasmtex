@@ -140,7 +140,7 @@
   ],
   "releaseBlockers": [],
   "correspondingSource": {
-    "url": "https://github.com/corca-ai/wasmtex/releases/download/engine-2025-c4f4b4aab22c9cd3/wasmtex-2025-c4f4b4aab22c9cd3-source.tar.xz",
-    "sha256": "bf65d948f8d2b09f830d85d1a40b67504fcdc92d5d55506a27639ca20c29df19"
+    "url": "https://github.com/corca-ai/wasmtex/releases/download/engine-2025-a01e22bcaf93d25d/wasmtex-2025-a01e22bcaf93d25d-source.tar.xz",
+    "sha256": "e9bcb160b7fde890c734c0b3cee7124a615fbefbf5f2da3567606c5ffe228f9c"
   }
 }
