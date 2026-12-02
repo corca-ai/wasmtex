@@ -173,7 +173,7 @@ See [Execution model](execution-model.md) for the client/server boundary.
 
 - `init(): Promise<void>` — Initializes the engine and runs the first compilation. Initialization failures are reported through `status: error` rather than rejecting this promise; inspect compile results for TeX errors.
 - `loadProject(files: Record<string, string | Uint8Array>): void` — Replaces the entire project with new files.
-- `saveProject(): Record<string, string | Uint8Array>` — Returns a snapshot of every project file (the inverse of `loadProject`); flushes the active editor buffer into the VFS first.
+- `saveProject(): Record<string, string | Uint8Array>` — Returns a snapshot of every project file (the inverse of `loadProject`); flushes the active text editor buffer into the VFS first. A selected binary preview keeps its original bytes, and saving does not recreate a deleted file.
 - `setFile(path: string, content: string | Uint8Array): void` — Adds or updates a single file.
 - `getFile(path: string): string | Uint8Array | null` — Reads a file's content from the virtual filesystem.
 - `openFile(path: string): void` — Opens a specific file in the editor.
@@ -231,6 +231,10 @@ await editor.init()
 ## PdfViewer API
 
 Accessed via `editor.getViewer()`. These methods let you control the PDF preview programmatically.
+
+Scale changes repaint the displayed document while a new PDF loads. They do not
+cancel that pending document: it is adopted at the latest scale. A newer PDF
+request or viewer destruction still supersedes the older load.
 
 | Method | Description |
 |--------|-------------|

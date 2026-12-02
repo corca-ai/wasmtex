@@ -166,6 +166,8 @@ export declare class WasmTex {
     private ensureEngineDirectories;
     private onModelChange;
     private onFileSelect;
+    /** The selected binary preview never owns the hidden editor's text buffer. */
+    private saveEditorFile;
     /** Revoke the object URL backing the current binary preview, if any. */
     private revokePreviewUrl;
     private showBinaryPreview;

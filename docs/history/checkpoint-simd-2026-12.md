@@ -109,6 +109,23 @@ CorTeX already uses plain pdfTeX on WebKit. A separate ABBA run with
 warm difference does not establish a meaningful gain or regression. It also
 does not qualify real iOS devices or prove whole-application typing latency.
 
+Separate Ubuntu WebKit 26.0 plain-policy ABBA runs also preserve every output:
+[2025](https://github.com/corca-ai/wasmtex/actions/runs/46935488042) measured
+2,400.6 / 2,396.4 ms per warm edit (−0.17%), and
+[2026](https://github.com/corca-ai/wasmtex/actions/runs/46935489431) measured
+1,471.8 / 1,479.9 ms (+0.55%). Initial means were 10,917 / 7,948 ms and
+5,273.5 / 4,925.5 ms, respectively; cold network/setup variability prevents
+attributing those differences to the unchanged plain engine path.
+
+The Linux checkpoint-enabled WebKit experiments did not qualify a comparison.
+Both [2025](https://github.com/corca-ai/wasmtex/actions/runs/46932861943) and
+[2026](https://github.com/corca-ai/wasmtex/actions/runs/46932860249) exhausted
+their one-hour job allowance in the first, baseline arm: 2025 saved the initial
+compile and one edit, while 2026 saved the initial compile and three edits.
+Neither reached candidate timing. The underlying hang is unresolved, so these
+partial artifacts establish no candidate speed or output claim. The later
+workflow bounds each book process externally as well as inside the page.
+
 Grouping reset calls into 64 KiB regions did not establish a convincing
 improvement: 27,706.5 / 27,465 ms for five edits, with slightly slower initial
 time. It was not adopted. Clearing a contiguous occupied prefix was rejected
@@ -144,6 +161,23 @@ source remain intact. The regression fails before and passes after the fix.
 Only `lib/wasmtex2.js` changes in the rebuilt library; the full headless module
 closure is byte-identical, so this correction does not alter the recorded
 engine/host compile comparisons. This is object reachability evidence, not RSS.
+
+The open editor reports [#202](https://github.com/corca-ai/wasmtex/issues/202)
+and [#203](https://github.com/corca-ai/wasmtex/issues/203) also reproduced against
+`0dafd46`: repeated project exports replaced a selected binary asset with the
+hidden text model, and scale/fit/zoom during either PDF load boundary discarded
+the new PDF. The native browser regression failed seven cases while four
+newer-document/destroy controls passed. One guarded text flush now owns both
+file switches and export. PDF load admission and repaint use separate gates,
+with all scale controls sharing `setScale`. Thirteen browser cases pass,
+including reset-to-100%, exact PDF identity, actual canvas color and width.
+The viewer TLA+ model checks 108 distinct states and requires the old shared
+gate's counterexample. It does not model canvas execution or failed PDF I/O.
+
+Consumer-policy book comparisons also preserve PDF/auxiliary/diagnostic output
+and retained limits at one checkpoint/64 MiB and 32 checkpoints/256 MiB. These
+local runs had concurrent qualification workloads and are correctness/bounds
+evidence only; they are not additional timing claims.
 
 Sources without `%` now bypass comment-stripping regexes through the canonical
 helper and private accessible/TikZ scanners. A nine-trial microbenchmark of

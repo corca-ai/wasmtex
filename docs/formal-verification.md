@@ -68,6 +68,22 @@ or PDF semantics. Browser regressions reproduce missing figures after project
 replacement/cache flush, old-entry export and deleted export inputs; unit tests
 exercise edits and disposal during delayed PDF inspection and lazy setup.
 
+### PDF load and repaint ownership
+
+[`ViewerOwnership.tla`](../verification/checkpoints/ViewerOwnership.tla) separates
+new-document admission from same-document repaint. Two PDF requests, two scale
+changes, two asynchronous load stages and optional destruction bound its graph.
+The corrected configuration explores 108 distinct states and checks that the
+latest completed PDF remains adopted, destruction keeps the viewer empty, and
+pending loads settle under weak fairness of their completion. The legacy shared
+gate must fail `LatestDocumentKept` after an intervening scale change.
+
+This model covers admission decisions, not PDF parsing, canvas painting, failed
+I/O or unbounded generations. The [browser regression](../e2e/editor-output-ownership.spec.ts)
+uses the real PDF.js worker and canvases at both `getDocument` and first-page
+boundaries. Scale, fit, zoom and reset must preserve the new document's bytes,
+painted color and latest width; newer-PDF and destroy controls still cancel it.
+
 ## Other source-state decisions
 
 Preamble reuse now compares exact preamble text. Format checkpoints serialize

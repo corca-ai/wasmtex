@@ -18,8 +18,9 @@ export declare class PdfViewer {
     /** Scale at which the pages currently in the DOM were rendered — lets swapPages rescale
      *  the in-page scroll offset across a zoom so the view doesn't jump within the page. */
     private renderedScale;
-    /** Single source of truth for which render is current; gates overlapping async renders. */
-    private readonly gate;
+    /** New PDF requests supersede loads; changing scale only supersedes paints. */
+    private readonly loadGate;
+    private readonly paintGate;
     private textMapper;
     private synctexData;
     private synctexParser;
