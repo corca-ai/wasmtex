@@ -22,6 +22,9 @@ try {
   const proof = run(['-o', join(build, 'Checkpoint.olean'), 'Checkpoint.lean'])
   process.stdout.write(proof)
   assert.doesNotMatch(proof, /sorryAx|warning:/)
+  const wordProof = run(['WordBatch.lean'])
+  process.stdout.write(wordProof)
+  assert.doesNotMatch(wordProof, /sorryAx|warning:/)
   const vectors = JSON.parse(run(['--run', 'Bridge.lean']))
   assert.ok(vectors.length > 1000)
   const engine = { supportsHeapCheckpoints: true, dropHeapCheckpoints: async () => {} }
