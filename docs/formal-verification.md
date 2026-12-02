@@ -91,6 +91,34 @@ and compare actual sparse capture and immutable block sharing against a scalar
 byte oracle through edits, reversion and memory growth. Annual output and browser
 qualification remain required before publishing a changed controller.
 
+### SIMD page search and reset
+
+[`CheckpointScan.lean`](../verification/checkpoints/CheckpointScan.lean) reuses
+the four-load bit-vector predicate to prove that searching a flat sequence of
+64-byte blocks and rounding to a 4 KiB page selects the same first page as the
+scalar page search. The theorem includes the length sentinel and every aligned
+suffix. Filtering retains the same occupied pages in the same order. A separate
+reset theorem proves that leaving already-zero pages untouched produces exactly
+the same bytes as clearing every page, while preserving a preceding prefix.
+
+The read-only [`checkpoint-scan.wat`](../wasm-build/checkpoint-scan.wat) module
+implements the block search. `npm run check:checkpoint-scan` regenerates its
+121-byte embedded binary with pinned WABT. The controller caches the instance by
+`WebAssembly.Memory` identity, so growth cannot leave a stale buffer view. Only
+aligned extents below 2 GiB use it; unsupported SIMD retains the scalar path.
+Partial first pages in a reset use the original byte fill. Neither the memory
+capacity nor checkpoint admission/eviction rules change.
+
+These are scoped algorithm proofs, not a verified WAT interpreter or engine.
+Their standard Lean dependencies include `Classical.choice`, `propext` and
+`Quot.sound`; no extra axioms, `sorry` or native decision procedure is used.
+Actual WASM tests compare every selected byte and immutable sharing with a
+scalar oracle, and exercise boundary bits, empty memory, separate instances,
+growth, unsupported SIMD and exact reset suffixes. Annual browser/Node output
+qualification remains the bridge to the engine. Avoiding writes to zero pages
+can reduce resident memory on demand-paged systems; it does not shrink the WASM
+extent or guarantee a browser RSS reduction on every operating system.
+
 ## Auxiliary initial snapshots
 
 [`HeapPrefix.lean`](../verification/checkpoints/HeapPrefix.lean) models the
@@ -129,6 +157,7 @@ From this repository, after building the committed SDK:
 ```sh
 npm run build:lib
 npm run check:heap-prefix
+npm run check:checkpoint-scan
 node scripts/check-checkpoint-proof.mjs
 TLA2TOOLS_JAR=/path/to/tla2tools.jar node scripts/check-checkpoint-models.mjs
 npx vitest run src/engine/heap-checkpoints.test.ts

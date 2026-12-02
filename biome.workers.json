@@ -5,6 +5,7 @@
       "wasm-build/asset-download.js",
       "wasm-build/bibtex-worker.js",
       "wasm-build/bibtex8-worker.js",
+      "wasm-build/checkpoint-scan.js",
       "wasm-build/dvipdfm-worker.js",
       "wasm-build/heap-snapshot.js",
       "wasm-build/heap-prefix.js",

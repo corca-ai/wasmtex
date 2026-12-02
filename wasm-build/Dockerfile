@@ -141,6 +141,7 @@ COPY build.sh /src/build.sh
 COPY asset-download.js /src/asset-download.js
 COPY heap-prefix.js /src/heap-prefix.js
 COPY shared-file.js /src/shared-file.js
+COPY checkpoint-scan.js /src/checkpoint-scan.js
 COPY pdftex-worker.js /src/pdftex-worker.js
 COPY resolver-evidence.js /src/resolver-evidence.js
 COPY kpse-resolve.cjs /src/kpse-resolve.cjs

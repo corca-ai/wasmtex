@@ -25,9 +25,12 @@ try {
   const wordProof = run(['WordBatch.lean'])
   process.stdout.write(wordProof)
   assert.doesNotMatch(wordProof, /sorryAx|warning:/)
-  const heapProof = run(['HeapPrefix.lean'])
+  const heapProof = run(['-o', join(build, 'HeapPrefix.olean'), 'HeapPrefix.lean'])
   process.stdout.write(heapProof)
   assert.doesNotMatch(heapProof, /sorryAx|warning:/)
+  const scanProof = run(['CheckpointScan.lean'])
+  process.stdout.write(scanProof)
+  assert.doesNotMatch(scanProof, /sorryAx|warning:/)
   const vectors = JSON.parse(run(['--run', 'Bridge.lean']))
   assert.ok(vectors.length > 1000)
   const engine = { supportsHeapCheckpoints: true, dropHeapCheckpoints: async () => {} }

@@ -61,7 +61,13 @@ function boot(
     },
   })
   scope.self = scope
-  if (engine !== 'pdftex') {
+  if (engine === 'pdftex') {
+    runInContext(
+      readFileSync(new URL('../../wasm-build/checkpoint-scan.js', import.meta.url), 'utf8'),
+      scope,
+    )
+    expect(scope.wasmtexCheckpointScan(memory)).toBeTypeOf('function')
+  } else {
     runInContext(
       readFileSync(new URL('../../wasm-build/heap-snapshot.js', import.meta.url), 'utf8'),
       scope,
