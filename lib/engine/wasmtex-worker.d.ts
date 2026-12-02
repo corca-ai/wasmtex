@@ -35,8 +35,12 @@ export declare abstract class WasmTexWorker<TMsg extends WasmTexWorkerMsg = Wasm
     protected version: TexliveVersion;
     /** What the worker reported when it became ready. */
     protected capabilities: TMsg | null;
+    private initTask;
     constructor(enginePath: string, texliveUrl: string | null, version: TexliveVersion);
     init(): Promise<void>;
+    terminate(): void;
+    private startWorker;
+    private dispatchMessage;
     protected handleProtocolMessage(data: TMsg): boolean;
     /** Tear down a worker that failed to initialize and settle any in-flight request. The
      *  worker reference MUST be cleared (only terminate() did this before): otherwise the

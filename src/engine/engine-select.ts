@@ -10,6 +10,7 @@
  *
  * Pure and dependency-free: unit-tested, and safe to call on every keystroke.
  */
+import { extractPreamble } from './preamble-utils'
 import { stripTexComments } from './tex-comments'
 
 export type TexEngine = 'pdflatex' | 'xelatex' | 'lualatex'
@@ -71,8 +72,7 @@ function normalizeEngineName(raw: string): TexEngine | null {
  * `\usepackage{fontspec}` does not trigger an engine switch.
  */
 function preambleOf(source: string): string {
-  const idx = source.indexOf('\\begin{document}')
-  const head = idx >= 0 ? source.slice(0, idx) : source.slice(0, 8192)
+  const head = extractPreamble(source)?.preamble ?? source.slice(0, 8192)
   return stripTexComments(head)
 }
 

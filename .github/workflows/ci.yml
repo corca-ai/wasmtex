@@ -186,7 +186,7 @@ jobs:
 
       - name: Editor input and output ownership
         if: matrix.year == '2026'
-        run: npx playwright test e2e/editor-input-retention.spec.ts e2e/editor-output-ownership.spec.ts e2e/viewer-canvas-retention.spec.ts --workers=1
+        run: npx playwright test e2e/editor-input-retention.spec.ts e2e/editor-output-ownership.spec.ts e2e/editor-startup-lifecycle.spec.ts e2e/viewer-canvas-retention.spec.ts e2e/viewer-failed-load.spec.ts --workers=1
 
   # The published library bundle (`lib/`) is committed so `github:` installs resolve
   # `exports` without a build step (#146). Rebuild it and fail if it drifts from `src/`,

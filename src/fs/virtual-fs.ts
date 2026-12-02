@@ -14,7 +14,7 @@ interface VirtualFSOptions {
 
 export class VirtualFS {
   private files = new Map<string, VirtualFile>()
-  private listeners: Array<() => void> = []
+  private listeners = new Set<{ callback: () => void }>()
 
   constructor(options?: VirtualFSOptions) {
     if (!options?.empty) {
@@ -79,12 +79,10 @@ export class VirtualFS {
   }
 
   onChange(listener: () => void): () => void {
-    this.listeners.push(listener)
+    const subscription = { callback: listener }
+    this.listeners.add(subscription)
     return () => {
-      // Remove exactly ONE registration (this subscription's), not every reference-equal
-      // copy — `filter(!==)` would drop a sibling that subscribed the same fn separately.
-      const i = this.listeners.indexOf(listener)
-      if (i !== -1) this.listeners.splice(i, 1)
+      this.listeners.delete(subscription)
     }
   }
 
@@ -92,8 +90,8 @@ export class VirtualFS {
     // Snapshot so a subscribe during the cycle waits for the next cycle, and
     // re-check membership so an unsubscribe during the cycle takes effect
     // immediately (a just-removed listener is not called this cycle).
-    for (const l of [...this.listeners]) {
-      if (this.listeners.includes(l)) l()
+    for (const subscription of [...this.listeners]) {
+      if (this.listeners.has(subscription)) subscription.callback()
     }
   }
 }

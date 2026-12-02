@@ -38,6 +38,18 @@ describe('detectEngine', () => {
     expect(r.reason).toMatch(/fontspec/)
   })
 
+  it('does not end the preamble at a commented document marker', () => {
+    const source = [
+      '\\documentclass{article}',
+      '% Example: \\begin{document}',
+      '\\usepackage{fontspec}',
+      '\\begin{document}',
+      'Hello',
+      '\\end{document}',
+    ].join('\n')
+    expect(detectEngine(source).engine).toBe('xelatex')
+  })
+
   it('detects unicode-math → xelatex', () => {
     const r = detectEngine('\\usepackage{unicode-math}')
     expect(r.engine).toBe('xelatex')

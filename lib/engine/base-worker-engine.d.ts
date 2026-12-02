@@ -19,6 +19,7 @@ export declare abstract class BaseWorkerEngine<TMsg = unknown> {
     onProgress?: (progress: number) => void;
     onAssetDownload?: (event: AssetDownloadEvent) => void;
     private assetDownloadFailure;
+    private rejectStartup;
     protected assetDownloads: AssetDownloadSession;
     /** @internal One compiler owns the allowance across main and auxiliary engines. */
     setAssetDownloadSession(session: AssetDownloadSession): void;
@@ -26,6 +27,8 @@ export declare abstract class BaseWorkerEngine<TMsg = unknown> {
     constructor(enginePath: string, texliveUrl: string | null);
     getStatus(): EngineStatus;
     terminate(): void;
+    protected waitForStartup(setup: (resolve: () => void, reject: (reason: Error) => void) => void): Promise<void>;
+    protected assertCurrentWorker(worker: EngineWorker): void;
     /** Send a message to the worker and wait for a response keyed by responseKey. */
     protected postMessageWithResponse(msg: unknown, responseKey: string, transferables?: Transferable[]): Promise<TMsg>;
     /**

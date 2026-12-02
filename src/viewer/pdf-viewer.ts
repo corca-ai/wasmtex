@@ -244,19 +244,11 @@ export class PdfViewer {
 
     const oldDoc = this.pdfDoc
 
-    // Load into a LOCAL doc and only adopt it once we're still the current render. A
-    // superseded render's claim() destroys this freshly-loaded doc and returns null, so
-    // `this.pdfDoc` is never overwritten by — nor left pointing at — a destroyed doc.
-    const loaded = await pdfjsLib.getDocument({ data: pdfData.slice(), worker: ensurePdfWorker() })
-      .promise
-    if (!this.loadGate.claim(loaded, load)) return performance.now() - start
-
-    // Cache intrinsic page width for synchronous fitToWidth()
-    const p1 = await loaded.getPage(1)
-    if (!this.loadGate.claim(loaded, load)) return performance.now() - start
+    const loaded = await this.loadDocument(pdfData, load)
+    if (!loaded || !this.loadGate.claim(loaded.doc, load)) return performance.now() - start
 
     // We are the current render: adopt the doc and retire the previous one.
-    const doc = loaded
+    const { doc, width } = loaded
     this.pdfDoc = doc
     // Commit the download copy only now that the render is confirmed current, so
     // getLastPdf() always matches what's displayed. pdf.js detaches the buffer it
@@ -266,7 +258,7 @@ export class PdfViewer {
     // New document — drop the previous doc's per-page sizes so they can't size
     // this doc's placeholders (zoom/setScale keep them, since they don't re-render).
     this.pageSizes = []
-    this.intrinsicPageWidth = p1.getViewport({ scale: 1 }).width
+    this.intrinsicPageWidth = width
 
     this.removeLoadingOverlay()
     if (!this.toolbarHidden) {
@@ -295,6 +287,23 @@ export class PdfViewer {
     }
 
     return performance.now() - start
+  }
+
+  private async loadDocument(
+    pdfData: Uint8Array,
+    generation: number,
+  ): Promise<{ doc: pdfjsLib.PDFDocumentProxy; width: number } | null> {
+    const task = pdfjsLib.getDocument({ data: pdfData.slice(), worker: ensurePdfWorker() })
+    try {
+      // An unadopted document belongs to this request, including on failure.
+      const doc = await task.promise
+      if (!this.loadGate.claim(doc, generation)) return null
+      const page = await doc.getPage(1)
+      return { doc, width: page.getViewport({ scale: 1 }).width }
+    } catch (error) {
+      await task.destroy()
+      throw error
+    }
   }
 
   private async renderAllPages(generation: number, anchorToTop = false): Promise<void> {

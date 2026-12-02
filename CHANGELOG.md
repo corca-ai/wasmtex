@@ -11,6 +11,21 @@ breaking changes are called out under **Changed** with a ⚠️ marker.
 
 ## [Unreleased]
 
+### Fixed
+
+- Ignore commented document markers when selecting a TeX engine automatically.
+- Keep duplicate file-change subscriptions independently owned and safely disposable.
+- Release failed PDF loading tasks while preserving the previous preview and recovery.
+- Key backend caches by the request's JSON representation and honor cancellation
+  during asynchronous cache writes.
+- Settle terminated worker startups, ignore retired-worker events, wait for shared
+  auxiliary initialization, and prevent disposed editors from starting new workers.
+
+### Changed
+
+- Check failed PDF load ownership and the final adoption boundary with bounded
+  TLA+ models and real PDF.js failure/recovery regressions.
+
 ## [0.1.3] - 2026-12-02
 
 ### Fixed

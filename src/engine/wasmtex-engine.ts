@@ -359,15 +359,17 @@ export class WasmTexPdftexEngine extends BaseWorkerEngine<WorkerMessage> impleme
       throw new Error('Engine already initialized')
     }
 
-    this.downloadAbort = new AbortController()
+    const downloadAbort = new AbortController()
+    this.downloadAbort = downloadAbort
     this.status = 'loading'
     this.transportPrefetchSupported = false
     this.transportPrefetchAttempted = false
 
-    const ready = new Promise<void>((resolve, reject) => {
-      this.worker = createEngineWorker(this.enginePath)
-
-      this.worker.onmessage = (ev) => {
+    const worker = createEngineWorker(this.enginePath)
+    this.worker = worker
+    const ready = this.waitForStartup((resolve, reject) => {
+      worker.onmessage = (ev) => {
+        if (this.worker !== worker) return
         if (this.handleAssetDownloadMessage(ev.data)) return
         this.dispatchWorkerMessage(ev.data as WorkerMessage, resolve, reject)
       }
@@ -376,8 +378,8 @@ export class WasmTexPdftexEngine extends BaseWorkerEngine<WorkerMessage> impleme
       // re-armed) any spontaneous post-init worker crash — handleWorkerError rejects every
       // in-flight request so a pending compile() never hangs. After init resolves, `reject`
       // is a no-op; before, rejectAllPending is a no-op (nothing in flight) — both safe.
-      this.worker.onerror = (err) => {
-        reject(this.handleWorkerError(err))
+      worker.onerror = (err) => {
+        if (this.worker === worker) reject(this.handleWorkerError(err))
       }
     })
 
@@ -385,6 +387,8 @@ export class WasmTexPdftexEngine extends BaseWorkerEngine<WorkerMessage> impleme
     // Installation still waits for ready, and warmup retains precedence over map preload.
     const inputs = this.previewForkInitializing ? undefined : this.prepareInitInputs()
     const [, prepared] = await Promise.all([ready, inputs])
+    downloadAbort.signal.throwIfAborted()
+    this.assertCurrentWorker(worker)
 
     // Set TexLive endpoint — proxied through Vite dev server (/texlive/ → texlive:5001)
     // Note: do NOT use PdfTeXEngine's setTexliveEndpoint() — it has a bug

@@ -94,6 +94,19 @@ Another probe drops the viewer after destruction while its host stays mounted;
 removing the owned page container releases the delegated listener that would
 otherwise retain it. Garbage collection is browser evidence, outside the model.
 
+[`ViewerLoadLifecycle.tla`](../verification/checkpoints/ViewerLoadLifecycle.tla)
+adds loading-task ownership and failures before adoption. Its two-request model
+checks 66 reachable states, including destruction and a separate continuation
+between first-page loading and adoption. Failed requests must release their own
+tasks while the previously displayed document remains available. The legacy
+failure configuration must reproduce an orphaned task; an unguarded-adoption
+configuration checks that removing the caller's final generation check is caught.
+Weak fairness assumes pending stages eventually complete or fail, and cleanup is
+assumed to succeed. This is not a proof of PDF.js parsing or worker termination.
+The [failure regression](../e2e/viewer-failed-load.spec.ts) uses real PDF.js workers
+with invalid PDF bytes and a valid catalog containing an invalid first-page
+reference, checks repeated cleanup, and renders a valid PDF again afterward.
+
 ## Other source-state decisions
 
 Preamble reuse now compares exact preamble text. Format checkpoints serialize

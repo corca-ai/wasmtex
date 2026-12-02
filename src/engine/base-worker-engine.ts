@@ -86,6 +86,7 @@ export abstract class BaseWorkerEngine<TMsg = unknown> {
   public onProgress?: (progress: number) => void
   public onAssetDownload?: (event: AssetDownloadEvent) => void
   private assetDownloadFailure: AssetDownloadError | null = null
+  private rejectStartup: ((reason: Error) => void) | null = null
   protected assetDownloads = new AssetDownloadSession((event) => this.onAssetDownload?.(event))
 
   /** @internal One compiler owns the allowance across main and auxiliary engines. */
@@ -122,13 +123,29 @@ export abstract class BaseWorkerEngine<TMsg = unknown> {
     if (this.worker) {
       this.worker.terminate()
       this.worker = null
-      this.status = 'unloaded'
-      // Reject (don't silently drop) any in-flight request so awaiters — notably
-      // a compile() in progress — settle with an AbortError instead of hanging
-      // forever (e.g. when a consumer disposes mid-compile to switch engines).
-      this.rejectAllPending('Engine disposed while a request was in flight')
-      this.assetDownloadFailure = null
     }
+    this.status = 'unloaded'
+    // Startup also owns a waiter, before any command/response request exists.
+    this.rejectAllPending('Engine disposed while a request was in flight')
+    this.assetDownloadFailure = null
+  }
+
+  protected waitForStartup(
+    setup: (resolve: () => void, reject: (reason: Error) => void) => void,
+  ): Promise<void> {
+    let rejectStartup!: (reason: Error) => void
+    const ready = new Promise<void>((resolve, reject) => {
+      rejectStartup = reject
+      this.rejectStartup = reject
+      setup(resolve, reject)
+    })
+    return ready.finally(() => {
+      if (this.rejectStartup === rejectStartup) this.rejectStartup = null
+    })
+  }
+
+  protected assertCurrentWorker(worker: EngineWorker): void {
+    if (this.worker !== worker) throw abortError('Engine disposed during initialization')
   }
 
   /** Send a message to the worker and wait for a response keyed by responseKey. */
@@ -200,8 +217,9 @@ export abstract class BaseWorkerEngine<TMsg = unknown> {
    *  Pass a string to reject as an AbortError (graceful teardown, e.g. terminate()), or a
    *  concrete Error to surface a real failure (e.g. a worker crash). No-op when idle. */
   protected rejectAllPending(reason: string | Error): void {
-    if (this.pendingResponses.size === 0) return
     const err = reason instanceof Error ? reason : abortError(reason)
+    this.rejectStartup?.(err)
+    this.rejectStartup = null
     for (const queue of this.pendingResponses.values()) {
       for (const entry of queue) entry.reject(err)
     }
