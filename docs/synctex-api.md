@@ -98,6 +98,10 @@ the selected results are unchanged. The legacy methods retain their return shape
 ## Text matching fallback
 
 `TextMapper` takes no constructor arguments and does not consume `SynctexData`.
+
+`clear()` drops indexed pages and invalidates any pending text extraction from
+the preceding document. Source registrations remain available for the next
+indexing pass; use `setSources()` to replace them when project files change.
 Register source text and index renderer pages first:
 
 ```ts

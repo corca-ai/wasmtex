@@ -360,7 +360,9 @@ export class PdfViewer {
       if (!this.paintGate.isCurrent(generation)) return
       try {
         const page = await doc.getPage(i)
+        if (!this.paintGate.isCurrent(generation)) return
         await this.textMapper.indexPage(page, i)
+        if (!this.paintGate.isCurrent(generation)) return
       } catch {
         // doc destroyed during a concurrent render (this runs fire-and-forget from
         // zoom/setScale) — abandon indexing; the superseding render reindexes from scratch.
@@ -645,6 +647,7 @@ export class PdfViewer {
       queueMicrotask(() => doc.destroy())
     }
     this.indexedDoc = null
+    this.textMapper.clear()
     this.pageSizes = []
     this.pagesContainer.replaceChildren()
     this.controlsEl.remove()

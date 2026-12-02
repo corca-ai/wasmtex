@@ -174,6 +174,14 @@ including reset-to-100%, exact PDF identity, actual canvas color and width.
 The viewer TLA+ model checks 108 distinct states and requires the old shared
 gate's counterexample. It does not model canvas execution or failed PDF I/O.
 
+Further real-PDF qualification found a stale text-index write at `451ec00`:
+while the displayed/downloaded PDF was current, a delayed previous document's
+text extraction changed an inverse-search click from `new.tex` to `old.tex`.
+`TextMapper.clear()` now advances its indexing generation, and the viewer checks
+paint ownership after both page acquisition and indexing. The same native
+browser sequence and the focused asynchronous mapper unit fail before and pass
+after this correction. This is separate from the load-admission TLA+ model.
+
 Consumer-policy book comparisons also preserve PDF/auxiliary/diagnostic output
 and retained limits at one checkpoint/64 MiB and 32 checkpoints/256 MiB. These
 local runs had concurrent qualification workloads and are correctness/bounds

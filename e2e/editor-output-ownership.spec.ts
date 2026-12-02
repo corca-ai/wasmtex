@@ -115,3 +115,55 @@ for (const boundary of ['document', 'page'] as const) {
     })
   }
 }
+
+test('a delayed old PDF text index cannot replace the new document navigation', async ({ page }) => {
+  const inputs = await Promise.all(['OLD_DOCUMENT_ALPHA', 'NEW_DOCUMENT_BETA'].map(async text => {
+    const document = await PDFDocument.create()
+    document.addPage([300, 100]).drawText(text, { x: 20, y: 50, size: 12 })
+    return Array.from(await document.save())
+  }))
+  const result = await page.evaluate(async inputs => {
+    const { PdfViewer } = await import('/src/viewer/pdf-viewer.ts')
+    const pdfjs = await import('/e2e/fixtures/pdfjs.ts')
+    pdfjs.GlobalWorkerOptions.workerSrc = '/test-pdf.worker.mjs'
+    const bytes = inputs.map(input => Uint8Array.from(input))
+    const probe = await pdfjs.getDocument({ data: bytes[0].slice() }).promise
+    const prototype = Object.getPrototypeOf(await probe.getPage(1))
+    const original = prototype.getTextContent
+    const host = document.querySelector<HTMLElement>('#preview')!
+    const viewer = new PdfViewer(host)
+    viewer.setSources([['old.tex', 'OLD_DOCUMENT_ALPHA'], ['new.tex', 'NEW_DOCUMENT_BETA']])
+    const locations: string[] = []
+    viewer.setInverseSearchHandler(location => locations.push(location.file))
+    let reached!: () => void
+    let release!: () => void
+    let defer = true
+    const waiting = new Promise<void>(resolve => { reached = resolve })
+    const held = new Promise<void>(resolve => { release = resolve })
+    prototype.getTextContent = async function (...args: unknown[]) {
+      const content = await original.apply(this, args)
+      if (defer) { defer = false; reached(); await held }
+      return content
+    }
+    try {
+      const previous = viewer.render(bytes[0])
+      await waiting
+      await viewer.render(bytes[1])
+      release()
+      await previous
+      const canvas = host.querySelector('canvas')!
+      const rect = canvas.getBoundingClientRect()
+      canvas.dispatchEvent(new MouseEvent('click', {
+        bubbles: true, clientX: rect.left + 45, clientY: rect.top + 70,
+      }))
+      const last = viewer.getLastPdf()
+      return { locations, current: bytes[1].every((value, i) => last?.[i] === value) }
+    } finally {
+      release()
+      prototype.getTextContent = original
+      viewer.destroy()
+      await probe.destroy()
+    }
+  }, inputs)
+  expect(result).toEqual({ locations: ['new.tex'], current: true })
+})

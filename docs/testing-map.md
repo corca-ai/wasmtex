@@ -65,6 +65,12 @@ job-name helpers. Keep them as maintenance checks; the nested-output and actual
 controller/runtime suites establish behavior. Worker Biome lint similarly
 catches undeclared variables but does not type-check the dynamic message protocol.
 
+The editor output suite also delays real PDF text extraction until after a new
+document is displayed, then clicks the new canvas. The navigation target must
+belong to the new document. [TextMapper units](../src/synctex/text-mapper.test.ts)
+verify that `clear()` invalidates pending indexing; viewer continuations check
+the current paint generation before and after each indexing boundary.
+
 ## Priority decisions from quality tracking
 
 The annual `state-source-evidence.spec.ts` browser gate exercises three actual
