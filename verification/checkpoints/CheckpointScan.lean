@@ -11,6 +11,36 @@ def occupied (x : Block) : Bool :=
 theorem occupied_exact (x : Block) : occupied x = true ↔ x ≠ zero := by
   simp only [occupied, decide_eq_true_eq, ne_eq, simd_zero]
 
+/-- Every active 64-byte iteration fits within a page-aligned extent. -/
+theorem loads_in_bounds (pos stop : Nat) (posAligned : pos % 64 = 0)
+    (stopAligned : stop % 4096 = 0) (active : pos < stop) : pos + 64 ≤ stop := by
+  omega
+
+/-- The four 16-byte loads, including the last one, stay below the sentinel. -/
+theorem lane_load_in_bounds (pos stop lane : Nat) (posAligned : pos % 64 = 0)
+    (stopAligned : stop % 4096 = 0) (active : pos < stop) (laneBound : lane < 4) :
+    pos + lane * 16 + 16 ≤ stop := by
+  have blockBound := loads_in_bounds pos stop posAligned stopAligned active
+  omega
+
+/-- The controller's below-2-GiB guard also makes every step a nonwrapping
+32-bit address, including the iteration which reaches the length sentinel. -/
+theorem step_address (pos stop : Nat) (posAligned : pos % 64 = 0)
+    (stopAligned : stop % 4096 = 0) (active : pos < stop) (limit : stop < 2 ^ 31) :
+    pos + 64 < 2 ^ 31 ∧ (pos + 64) % 64 = 0 := by
+  have blockBound := loads_in_bounds pos stop posAligned stopAligned active
+  omega
+
+/-- The natural distance to the sentinel strictly decreases on every step. -/
+theorem step_decreases (pos stop : Nat) (active : pos < stop) :
+    stop - (pos + 64) < stop - pos := by
+  omega
+
+/-- The WAT page mask discards exactly the lower twelve address bits. -/
+theorem page_mask (pos : BitVec 32) :
+    pos &&& 0xfffff000#32 = (pos >>> 12) <<< 12 := by
+  exact (BitVec.shiftLeft_ushiftRight (x := pos) (n := 12)).symm
+
 /-- Searching the flat block sequence and rounding down selects the same first
 page as testing each page separately. The length sentinel also rounds to the
 number of pages, including the all-zero and empty cases. This applies to every
@@ -83,6 +113,11 @@ theorem clear_suffix_exact (head : List Block) (pages : List (List Block)) :
     funext clear_page_exact
   rw [same]
 
+#print axioms loads_in_bounds
+#print axioms lane_load_in_bounds
+#print axioms step_address
+#print axioms step_decreases
+#print axioms page_mask
 #print axioms occupied_exact
 #print axioms first_page
 #print axioms checkpoint_page

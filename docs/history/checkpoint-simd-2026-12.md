@@ -288,3 +288,13 @@ short peaks; sampling also adds overhead, so this series supplies no new latency
 claim. It measures the synthetic browser corpus, not a whole-device or CorTeX
 application budget. The subsequent viewer-only host teardown does not change
 these headless compiler bytes or native engine inputs.
+
+The final proof review added universally quantified scanner arithmetic bounds:
+each active 64-byte step and its four 16-byte loads fit the aligned extent;
+the next address keeps its stride and cannot wrap under the controller's
+below-2-GiB guard; distance decreases; and the page mask clears exactly twelve
+low bits. The proof runner now admits only the three documented kernel axioms.
+A temporary native-solver proof demonstrated that warning/`sorryAx` checks alone
+admitted an extra axiom; the new check rejected it. The shipped proofs use
+ordinary kernel-checked arithmetic and bit-vector lemmas, with all 1,452 bridge
+cases still passing. This changes no SDK archive member or engine byte.

@@ -146,6 +146,10 @@ scalar page search. The theorem includes the length sentinel and every aligned
 suffix. Filtering retains the same occupied pages in the same order. A separate
 reset theorem proves that leaving already-zero pages untouched produces exactly
 the same bytes as clearing every page, while preserving a preceding prefix.
+The arithmetic lemmas also bound each four-lane read within its aligned extent,
+preserve the 64-byte stride, rule out address wrapping under the below-2-GiB
+guard, decrease the remaining distance, and identify the low-twelve-bit page
+mask. These connect the loop's arithmetic conditions to its page search model.
 
 The read-only [`checkpoint-scan.wat`](../wasm-build/checkpoint-scan.wat) module
 implements the block search. `npm run check:checkpoint-scan` regenerates its
@@ -158,6 +162,9 @@ capacity nor checkpoint admission/eviction rules change.
 These are scoped algorithm proofs, not a verified WAT interpreter or engine.
 Their standard Lean dependencies include `Classical.choice`, `propext` and
 `Quot.sound`; no extra axioms, `sorry` or native decision procedure is used.
+The runner checks the printed dependency lists against those three kernel
+axioms; a native solver introducing its own axiom is rejected even without a
+Lean warning.
 Actual WASM tests compare every selected byte and immutable sharing with a
 scalar oracle, and exercise boundary bits, empty memory, separate instances,
 growth, unsupported SIMD and exact reset suffixes. Annual browser/Node output
