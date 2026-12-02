@@ -1,10 +1,10 @@
 {
   "schemaVersion": 3,
   "texliveYear": "2026",
-  "distributionProfileId": "2026-20260826-e70bd01",
+  "distributionProfileId": "2026-20261202-a67ed2c",
   "discovery": {
     "name": "2026-latest",
-    "profileId": "2026-20260826-e70bd01",
+    "profileId": "2026-20261202-a67ed2c",
     "frozenAtFinal": false
   },
   "profiles": [
@@ -1014,6 +1014,48 @@
           "pdftex-bibtex": 46555545499,
           "bibtex8": 46555204383,
           "makeindex": 42000931105,
+          "xetex": 46555553003,
+          "luahbtex": 42000920633,
+          "metafont": 42000936556
+        }
+      },
+      "qualification": {
+        "browserGoldens": 7,
+        "nodeBrowserParity": 7,
+        "representativeEngines": [
+          "pdflatex",
+          "xelatex",
+          "lualatex"
+        ]
+      }
+    },
+    {
+      "id": "2026-20261202-a67ed2c",
+      "label": "TeX Live 2026 latest (2026-08-26, engine a67ed2c)",
+      "snapshot": "2026-08-26",
+      "snapshotDate": "2026-08-26",
+      "mirror": {
+        "revision": "2026-d26706764b740276",
+        "provenanceSha256": "4ea93f54f4a12530ecf1565b03f6d223ce3434a28c4e3e5c705930e957ff9451",
+        "url": "https://texlive.corca.ai/snapshots/2026-d26706764b740276/2026/",
+        "objects": 177317
+      },
+      "engine": {
+        "releaseId": "2026-a67ed2c033d192f0",
+        "tag": "engine-2026-a67ed2c033d192f0",
+        "sourceRevisions": [
+          "0dddc924cc6e69bd2a4b4630e02efe414f84515e",
+          "4a149249975a5d0b50781730d116f9175ec5455f",
+          "734bd67a95d2bdf1ede6889c75ccd16ca084316a",
+          "a97db8a62ed86b118bcfcc8784b7752aa8e988ac",
+          "bddfe8be1f2d271b2f7c1d3190b11660c4d32ede",
+          "c8b5f0d1c50d67e917a150b1334ab5ff03d8ae96"
+        ],
+        "correspondingSourceSha256": "ffaf4a0e5cda77005cda8f3e16327c8395753e91eb5d7d5db28bba7f4fa5bf85",
+        "buildRuns": {
+          "pdftex-bibtex": 46878511916,
+          "bibtex8": 46858837423,
+          "makeindex": 46858837518,
           "xetex": 46555553003,
           "luahbtex": 42000920633,
           "metafont": 42000936556

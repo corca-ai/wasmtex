@@ -2,6 +2,10 @@
 
 This record qualifies two controller optimizations after the separate
 [SDK source-proof correction](checkpoint-proof-2026-12.md).
+The first candidate below was superseded before publication by the
+[exact cached/rerun state correction](state-evidence-2026-12.md). Its measurements
+remain intermediate evidence; the final qualification at the end of this record
+binds the corrected release to a fresh run of the same gates.
 [Compile performance](../compile-performance.md) owns current behavior and
 [formal verification](../formal-verification.md) owns the proof boundary.
 
@@ -48,7 +52,7 @@ Other families and original format-generation runs stay pinned. Every native
 WASM, generated core JS and base format is byte-identical to its annual baseline;
 only the four authored controllers and their provenance/metadata change.
 
-The source archives were built and checked before publication by runs
+The intermediate source archives were built and checked, but not published, by runs
 [46862421714](https://github.com/corca-ai/wasmtex/actions/runs/46862421714) and
 [46862427209](https://github.com/corca-ai/wasmtex/actions/runs/46862427209).
 Their SHA-256 values are respectively
@@ -166,3 +170,93 @@ between years would not isolate an engine effect.
 | 2026 | `wasmtex-luatex.fmt.gz` | `1e58b5d1ee400e937c5b690cc4e34af20458c42162b0340f8c06903c40a5ed0b` |
 | 2026 | `wasmtex-pdftex.fmt` | `fd1f4c0411b9bceb8562acd847b62da030b3b803b72799bff6c73dc095935bb5` |
 | 2026 | `wasmtex-xetex.fmt.gz` | `0b2bb28f6de7793488fdc11cfc1f6ff42c631d93486530f879036ec4b5307513` |
+
+## Final corrected candidate, 2026-12-02
+
+The final candidate also fixes the preamble, format-checkpoint and rerun
+collisions described in the [state-evidence record](state-evidence-2026-12.md).
+The intermediate candidate above was never published. Both sides of this final
+controller comparison use the 0.1.3 SDK source through Vite (`/src/headless.ts`) from
+`bddfe8be1f2d271b2f7c1d3190b11660c4d32ede`; the baseline engine catalog remains
+`cd94dd34426c31d8c2c16ac6fe657e1fd21469c4`. SDK-only costs and the retained-source
+tradeoff remain separate measurements in the [source-proof record](checkpoint-proof-2026-12.md).
+
+| Annual line | Final engine | Paired pdfTeX/BibTeX build | Final qualification | Source archive build |
+| --- | --- | --- | --- | --- |
+| 2025 | `2025-085679f90ef15c15` | [46878505581](https://github.com/corca-ai/wasmtex/actions/runs/46878505581) | [46879442668](https://github.com/corca-ai/wasmtex/actions/runs/46879442668) | [46879448918](https://github.com/corca-ai/wasmtex/actions/runs/46879448918) |
+| 2026 | `2026-a67ed2c033d192f0` | [46878511916](https://github.com/corca-ai/wasmtex/actions/runs/46878511916) | [46881211834](https://github.com/corca-ai/wasmtex/actions/runs/46881211834) | [46881218154](https://github.com/corca-ai/wasmtex/actions/runs/46881218154) |
+
+Both paired engine builds bind source `bddfe8be1f2d271b2f7c1d3190b11660c4d32ede`.
+BibTeX8/makeindex and the other families retain the runs listed above. All 26
+native WASM, generated core/helper JavaScript and original format files per year
+are byte-identical to the annual baseline. The format hashes and immutable
+mirrors listed above still apply. Source archive SHA-256 values are:
+
+- 2025: `58370e189ec127c5195ec7c9ed762786651b937c0c94559787c3a1cfad42f08b`.
+- 2026: `ffaf4a0e5cda77005cda8f3e16327c8395753e91eb5d7d5db28bba7f4fa5bf85`.
+
+The final pdfTeX controller is 106,817 bytes (472 extra gzip-9 bytes versus the
+published baseline); auxiliary deltas are unchanged. The total additional
+controller transfer is 2,251 gzip-9 bytes per annual set. The 107,000-byte pdfTeX
+controller ceiling remains satisfied. The archives were built without
+publication from the fixed `wt/exact-format-evidence` ref, then checked against
+the final receipt-bound manifests. Publishing uses that same source ref and
+component inputs so the archive bytes remain reproducible.
+
+### Correctness and environment
+
+Both complete qualification workflows passed on Ubuntu 24.04, Node 24.22.3,
+Chromium 145.0.7632.6 and WebKit 26.0. Each runs nine Node/cross-host tests,
+31 Chromium lifecycle/output tests, and root/nested article and font/microtype
+PDF comparisons. Preamble edits, durable restore, format checkpoints and rerun
+collisions are now part of the annual browser gate and use the built SDK
+(`/lib/headless.js`). Auxiliary first, repeated, changed, rejected and recovered
+jobs match output and diagnostics in all seven
+baseline/candidate pairs per browser. The book comparison matches all six
+initial/edit PDFs plus auxiliary/index state; only dates and document IDs are
+normalized, as before. Original formats are loaded, not regenerated.
+
+The same 24-chapter × 24-section book, 16 checkpoints and 192 MiB checkpoint
+ceiling runs in baseline/candidate/candidate/baseline order. Every initial
+compile uses three passes, every measured warm edit one pass, and all warm
+mirror-miss lists are empty. Arithmetic means below combine two independent
+runs for each side. The warm sequence is five edits; initial compile excludes
+engine initialization.
+
+| Annual line | Five-edit baseline → candidate, ms | Reduction | Initial compile baseline → candidate, ms |
+| --- | --- | --- | --- |
+| 2025 | 18,341.30 → 16,569.25 | 9.7% | 14,597.45 → 12,387.60 |
+| 2026 | 28,208.10 → 25,040.25 | 11.2% | 18,596.25 → 15,634.05 |
+
+Separate 100 ms RSS sampling reports aggregate browser-process peaks of
+1,394.09 → 1,273.23 MiB for 2025 and 1,404.78 → 1,274.59 MiB for 2026. These
+single-run pairs sum shared pages across processes and may miss shorter peaks;
+they are not per-tab attribution, heap capacity, an enforced budget, or a
+production percentile. Retained auxiliary snapshots total 412 KiB instead of
+256 MiB; working memory capacities remain 64/128/64 MiB.
+
+### Final auxiliary timings
+
+Values are medians of seven pairs in milliseconds. Initial total is measured
+per sample before taking its median, so it need not equal the sum of medians.
+This table separates preparation from the first actual job and warm repeats.
+
+| Year/browser | Tool | Init baseline → candidate | First job baseline → candidate | Init + first baseline → candidate | Repeat baseline → candidate |
+| --- | --- | --- | --- | --- | --- |
+| 2025 Chromium | BibTeX | 63.9 → 33.9 | 81.2 → 76.5 | 144.8 → 109.8 | 8.7 → 5.9 |
+| 2025 Chromium | BibTeX8 | 108.0 → 47.2 | 142.4 → 137.2 | 250.8 → 183.8 | 13.6 → 7.8 |
+| 2025 Chromium | makeindex | 62.0 → 31.5 | 68.9 → 66.3 | 131.1 → 97.8 | 6.6 → 4.5 |
+| 2025 WebKit | BibTeX | 74 → 38 | 83 → 81 | 155 → 120 | 9 → 6 |
+| 2025 WebKit | BibTeX8 | 117 → 57 | 146 → 139 | 263 → 195 | 14 → 8 |
+| 2025 WebKit | makeindex | 73 → 38 | 74 → 77 | 147 → 115 | 8 → 4 |
+| 2026 Chromium | BibTeX | 52.7 → 27.4 | 49.3 → 45.7 | 102.0 → 73.0 | 14.1 → 11.0 |
+| 2026 Chromium | BibTeX8 | 87.8 → 36.6 | 79.8 → 74.3 | 167.6 → 110.8 | 22.6 → 16.7 |
+| 2026 Chromium | makeindex | 52.2 → 26.1 | 39.2 → 36.5 | 92.0 → 62.7 | 12.0 → 8.7 |
+| 2026 WebKit | BibTeX | 60 → 34 | 48 → 50 | 109 → 82 | 14 → 12 |
+| 2026 WebKit | BibTeX8 | 95 → 45 | 80 → 75 | 177 → 120 | 23 → 18 |
+| 2026 WebKit | makeindex | 57 → 31 | 41 → 48 | 98 → 78 | 12 → 9 |
+
+WebKit's first job alone increases in three rows (most visibly makeindex 2026,
+41 → 48 ms); initialization plus first job and repeat medians improve in every
+row. These are isolated native jobs, not end-to-end document or application
+latencies. All changed/rejected/recovered job outputs and diagnostics match.

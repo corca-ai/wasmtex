@@ -73,6 +73,8 @@ test uses the built SDK and real engines. It checks preamble edits, persistent
 restore, format checkpoint reuse after a head edit, and an `Aa` → `BB` → `CC`
 label sequence which the old hash comparison stopped at `BB`. These behavioral
 checks connect the scoped model to the implementation.
+The [state-evidence record](history/state-evidence-2026-12.md) preserves the
+negative reproductions, compatibility check and retained-text costs.
 
 ## Exact checkpoint memory comparisons
 

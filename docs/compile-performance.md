@@ -15,7 +15,7 @@ gains from unchanged warm-edit CPU and records transfer/memory costs.
 | --- | --- | --- |
 | Checkpoint source validation | Exact immutable text evidence avoids repeated hashing and line-start scans. | Retains source references with each proof; no engine-memory reduction claim. See [formal verification](formal-verification.md). |
 | Preamble, format checkpoint and rerun state | Exact text evidence replaces 32-bit hash admission. | Prevents stale output and false no-progress stops; retains source text and serializes format checkpoint keys. Durable preamble keys remain SHA-256-bound. |
-| pdfTeX checkpoint scanning | Eight-word OR/XOR predicates batch zero and equality checks. | Preserves immutable block sharing and scalar tails; adds 334 gzip-9 bytes to the controller. |
+| pdfTeX checkpoint scanning | Eight-word OR/XOR predicates batch zero and equality checks. | Preserves immutable block sharing and scalar tails; annual output and artifact budgets qualify the combined controller. |
 | Auxiliary initial snapshots | BibTeX, BibTeX8 and makeindex copy only the prefix through the last occupied 64-byte block. | A read-only SIMD scan proves the omitted suffix is zero; unsupported SIMD keeps full-copy behavior. Working capacity and reset semantics are unchanged. |
 | pdfTeX startup | Worker boot overlaps format, map and Bloom downloads; resolver helpers are bundled with the controller. | Installation still waits for worker readiness and preserves caller/durable warmup precedence. |
 | First pdfTeX dependency fetches | Capable workers accept bounded, parallel HTTP-response preparation inferred from literal source declarations. | No filesystem path or resolver alias exists before real demand. At most 128 requests, eight concurrent fetches, 8 MiB retained responses and a 1.5 s deadline; unused downloads are possible. Repeated compiles skip preparation. |
@@ -112,20 +112,20 @@ keep prefixes. The
 warm 34-section `fontspec` article, LuaLaTeX took 709 ms for a full pass and
 518 ms for `previewPages(3)`.
 
-The pdfTeX controller grows from 82,668 to 84,993 bytes (gzip-9: 22,402 to
-22,866 bytes). Both annual controller ceilings are 86,000 bytes to accommodate the
+At its initial qualification, the pdfTeX controller grew from 82,668 to 84,993 bytes
+(gzip-9: 22,402 to 22,866 bytes). Both annual controller ceilings were 86,000 bytes for the
 new command, filesystem rollback and capability handshake. The subsequent
-shared-checkpoint/fork controller is 93,273 bytes (gzip-9: 24,980 bytes); its two
-annual controller ceilings are 94,000 bytes. All other artifact and
-runtime ceilings are unchanged. Native code is built from the existing upstream
+shared-checkpoint/fork controller was 93,273 bytes (gzip-9: 24,980 bytes); its two
+annual controller ceilings were 94,000 bytes. Those historical limits have been
+superseded by the current annual performance-budget files. Native code uses the existing upstream
 pins and reuses the exact published formats. Annual release and application
 qualification remain separate from the SDK unit tests.
 
 The foreground fallback protocol retains a nearby state and an optional earlier
 state in the same worker, within the unchanged 192 MiB copy ceiling. Shared
 backing buffers count once; an oversized fallback is omitted. The authored
-controller plus bundled helpers is 102,571 bytes (gzip-9: 27,681 bytes); both
-annual controller ceilings are 103,000 bytes. Native WASM and format inputs
+controller plus bundled helpers was 102,571 bytes (gzip-9: 27,681 bytes) at that
+qualification, with then-current 103,000-byte ceilings. Native WASM and format inputs
 remain unchanged by this protocol change; release receipts and annual
 qualification still bind the assembled artifacts. The [fallback qualification](history/preview-fallback-2026-10.md)
 records the delayed-edit reproduction, retained cold-start limit and annual proof.
@@ -145,7 +145,8 @@ prefix of the target file. Filesystem reads track their highest consumed byte;
 a preceding read through the suffix, including an alias or preamble-format input,
 refuses reuse. Editing the prefix, root, or another consumed file invalidates the
 state. The same bounded snapshot budget and disposable-preview lifetime apply.
-The controller is 95,121 bytes (gzip-9: 25,498); both annual controller ceilings are 97,000 bytes. Native WASM and format bytes are unchanged.
+At its initial qualification the controller was 95,121 bytes (gzip-9: 25,498),
+with 97,000-byte ceilings. Native WASM and format bytes are unchanged.
 Older controllers advertise no file-checkpoint capability and retain main-file
 placement. Full PDF, auxiliary files, diagnostics and SyncTeX keep their existing
 contracts.
@@ -239,15 +240,20 @@ and [2026-b614b6f4378863d1](https://github.com/corca-ai/wasmtex/releases/tag/eng
 The previous heap-growth releases are
 [2025-e53a1aea7b7ebc88](https://github.com/corca-ai/wasmtex/releases/tag/engine-2025-e53a1aea7b7ebc88)
 and [2026-6d5129f5cbe00164](https://github.com/corca-ai/wasmtex/releases/tag/engine-2026-6d5129f5cbe00164).
-The current cache-memory releases are
+The earlier cache-memory releases are
 [2025-18f28ec91eb80496](https://github.com/corca-ai/wasmtex/releases/tag/engine-2025-18f28ec91eb80496)
 and [2026-dce598a0b9a42e79](https://github.com/corca-ai/wasmtex/releases/tag/engine-2026-dce598a0b9a42e79).
+The current checkpoint/state releases are
+[2025-085679f90ef15c15](https://github.com/corca-ai/wasmtex/releases/tag/engine-2025-085679f90ef15c15)
+and [2026-a67ed2c033d192f0](https://github.com/corca-ai/wasmtex/releases/tag/engine-2026-a67ed2c033d192f0).
 They retain the original format-generation provenance and immutable mirrors.
+The [December qualification](history/checkpoint-memory-2026-12.md#final-corrected-candidate-2026-12-02)
+records exact artifact identities, the 107,000-byte controller ceiling and measured costs.
 `scripts/engine-release-components.json` owns the selected workflow runs;
 artifact manifests and receipts own the released file identities. Do not infer
 the current release from a historical benchmark's asset directory.
 
-CorTeX adopted these engines through
+CorTeX adopted the earlier cache-memory engines through
 [PR #1046](https://github.com/corca-ai/cortex/pull/1046), after both annual
 52-template corpora passed twice and application/CI/deployment checks passed.
 This is consumer qualification, not a WasmTex build dependency. The historical
