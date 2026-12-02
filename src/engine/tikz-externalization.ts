@@ -53,6 +53,7 @@ const BEGIN_DOCUMENT = '\\begin{document}'
 
 /** Strip `%` comments (respecting `\%`) so detection ignores commented-out commands. */
 function stripComments(source: string): string {
+  if (!source.includes('%')) return source
   return source.replace(/(^|[^\\])(\\\\)*%.*$/gm, (_m, pre, esc) => `${pre}${esc ?? ''}`)
 }
 

@@ -59,6 +59,12 @@ edits or disposes the compiler, the normal cancellation contract still applies.
 
 ### `WasmTexCompilerOptions`
 
+The constructor captures the top-level configuration. Use the compiler's methods
+to change its main file or project; changing properties on the original options
+object does not reconfigure the session. Initial `files` populate the virtual
+filesystem and are not retained separately in the configuration, so replaced or
+removed binary inputs can be collected when the host releases them.
+
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `files` | `Record<string, string \| Uint8Array>` | `{}` | Initial project files. |
@@ -390,6 +396,13 @@ Nothing is reimplemented: the main file gets the LaTeX kernel's own switch,
 `\documentclass` (on the same line, so no line number moves), unless it already declares its
 own `\DocumentMetadata`, which is then trusted as written.
 
+The sibling belongs to the current project, main entry and engine. Replacing
+the project, changing the entry or engine, or flushing the working cache retires
+it and its synchronized files. An edit or disposal during export rejects the
+export with `AbortError`, including changes during lazy setup or PDF inspection.
+An overlapping export rejects with an `Error` containing `in progress` before
+changing the sibling's inputs; the first export keeps ownership until it settles.
+
 ```ts
 const out = await compiler.exportAccessiblePdf({ lang: 'ko-KR' }) // lang/standard optional
 out.result.pdf        // the tagged PDF (a CompileResult: log, errors, …)
@@ -594,6 +607,9 @@ files. Await it before another project load, file/root write, or compile; those
 calls reject while replacement is pending. `readOutput()`, `flushCache()`, and
 `clearCache()` also reject if another main-engine operation owns the worker.
 `flushCache()` marks project files for resynchronization and clears checkpoints.
+Project replacement, a changed main entry and a workspace flush also retire
+figure/export siblings and their output caches. Repeated compiles in the same
+workspace keep their existing figure reuse and idle-worker policy.
 
 Cancellation retires the affected workers and their checkpoints. The next
 compile initializes fresh workers and resends the current files, so it can cost

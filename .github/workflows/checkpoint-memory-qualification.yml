@@ -13,6 +13,10 @@ on:
       pdftex_run: { type: string, required: true }
       bibtex8_run: { type: string, required: true }
       makeindex_run: { type: string, required: true }
+      book_browser:
+        type: choice
+        options: [chromium, webkit]
+        default: chromium
 permissions:
   contents: read
   actions: read
@@ -29,6 +33,7 @@ jobs:
       PDFTEX_RUN: ${{ inputs.pdftex_run }}
       BIBTEX8_RUN: ${{ inputs.bibtex8_run }}
       MAKEINDEX_RUN: ${{ inputs.makeindex_run }}
+      BOOK_BROWSER: ${{ inputs.book_browser }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -85,7 +90,7 @@ jobs:
       - name: Alternating book edit timing and exact output
         shell: bash
         run: |
-          common=(--texlive-url "$TEXLIVE_URL" --chapters 24 --sections 24 --checkpoints 16 --checkpoint-mib 192 --repetitions 5 --bib)
+          common=(--browser "$BOOK_BROWSER" --texlive-url "$TEXLIVE_URL" --chapters 24 --sections 24 --checkpoints 16 --checkpoint-mib 192 --repetitions 5 --bib)
           index=0
           reports=()
           for assets in baseline public public baseline; do
@@ -94,7 +99,7 @@ jobs:
             index=$((index + 1))
           done
           node scripts/compare-book-edits.mjs "${reports[@]}"
-      - name: Separate browser RSS samples
+      - name: Separate Chromium RSS samples
         run: |
           for assets in baseline public; do
             node scripts/sample-browser-rss.mjs --out "report/rss-$assets.json" -- node scripts/bench-book-edits.mjs --assets "$assets" --texlive-url "$TEXLIVE_URL" --chapters 24 --sections 24 --checkpoints 16 --checkpoint-mib 192 --repetitions 1 --bib --out "report/memory-book-$assets"

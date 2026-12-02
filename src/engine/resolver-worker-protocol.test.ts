@@ -24,6 +24,7 @@ describe('resolver worker protocol', () => {
       importScripts(path: string) {
         expect(typeof scope.wasmtexResolverEvidence).toBe('function')
         expect(typeof scope.fetchCandidates).toBe('function')
+        expect(typeof scope.wasmtexCheckpointScan).toBe('function')
         imports.push(path)
       },
     })
@@ -32,6 +33,7 @@ describe('resolver worker protocol', () => {
       'shared-file.js',
       'resolver-evidence.js',
       'kpse-resolve.cjs',
+      'checkpoint-scan.js',
       'pdftex-worker.js',
     ]
       .map((file) => readFileSync(resolve('wasm-build', file), 'utf8'))

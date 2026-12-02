@@ -20,6 +20,8 @@ node scripts/bench-book-edits.mjs --assets /path/to/released/assets \
   --from 'Coalgebras are just' --to 'Coalgebras are also' --out report/book-dao
 ```
 
+`--browser chromium|webkit|firefox` selects the installed Playwright browser
+(Chromium by default); its name and version are recorded with the result.
 `--engine pdflatex|xelatex|lualatex` selects the engine (pdfLaTeX by default). The
 synthetic book scales with `--chapters N --sections N` (defaults 12 and 6;
 24 × 24 gives about 300 pages), `--bib` adds BibTeX citations and a database, and

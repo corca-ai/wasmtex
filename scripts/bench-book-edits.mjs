@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { chromium } from '@playwright/test'
+import { chromium, firefox, webkit } from '@playwright/test'
 import { createServer } from 'vite'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -14,6 +14,9 @@ function arg(name, fallback) {
   return index < 0 ? fallback : process.argv[index + 1]
 }
 const assets = resolve(arg('assets', 'public'))
+const browserName = arg('browser', 'chromium')
+const browserType = { chromium, firefox, webkit }[browserName]
+if (!browserType) throw new Error('--browser must be chromium, firefox or webkit')
 const engine = arg('engine', 'pdflatex')
 if (!['pdflatex', 'xelatex', 'lualatex'].includes(engine))
   throw new Error('--engine must be pdflatex, xelatex or lualatex')
@@ -181,6 +184,7 @@ const report = {
   sdkDiffHash: hash(execFileSync('git', ['diff', 'HEAD'], { cwd: root })),
   assetManifestHash: hash(manifest),
   engine,
+  browserName,
   workerHash: hash(
     await readFile(
       join(assets, 'wasmtex', year, `wasmtex-${{ pdflatex: 'pdftex', xelatex: 'xetex', lualatex: 'luatex' }[engine]}.worker.js`),
@@ -204,7 +208,7 @@ const report = {
 }
 try {
   await server.listen()
-  browser = await chromium.launch()
+  browser = await browserType.launch()
   report.browser = browser.version()
   const page = await browser.newPage()
   page.on('console', (message) => {

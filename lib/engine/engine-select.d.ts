@@ -1,15 +1,3 @@
-/**
- * Engine auto-detection.
- *
- * Decides which TeX engine a document needs — `pdflatex`, `xelatex`, or
- * `lualatex` — from a `% !TEX program` magic comment or, failing that, from
- * preamble heuristics (fontspec / unicode-math / CJK / lua packages). This is the
- * routing brain for the multi-engine pipeline: a document that uses `fontspec` or
- * `xeCJK` is detected up-front and sent to (or reported as needing) a Unicode
- * engine, instead of failing deep inside pdfTeX with a cryptic error.
- *
- * Pure and dependency-free: unit-tested, and safe to call on every keystroke.
- */
 export type TexEngine = 'pdflatex' | 'xelatex' | 'lualatex';
 /** Engine choice plus an override sentinel meaning "decide from the source". */
 export type EngineOption = TexEngine | 'auto';

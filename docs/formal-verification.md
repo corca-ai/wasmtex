@@ -48,6 +48,26 @@ hash-collision admission and stale completion after invalidation, respectively.
 The corrected configuration exhausts its reachable finite state graph. This is
 bounded model checking, not an unbounded proof of the JavaScript lifecycle.
 
+### Sibling compiler ownership
+
+[`SiblingOwnership.tla`](../verification/checkpoints/SiblingOwnership.tla)
+models figure workers, cached figures and the accessible-export worker as owned
+by a working-directory epoch. A project/entry transition advances both input
+and workspace epochs; a cache flush advances only the workspace epoch. Retiring
+siblings clears their files and cached output. An export captures the input
+epoch and checks it after asynchronous setup and result inspection.
+
+TLC explores up to two transitions with one pending export; new export admission
+requires the previous request to have settled. It checks that live
+siblings and figure caches belong to the current workspace, stale setup cannot
+start a sibling, and stale export completion cannot publish. Weak fairness of
+setup/completion models eventual response, not engine termination. The two
+legacy configurations must reproduce foreign-cache ownership and stale export
+publication. This is a finite model of lifecycle decisions, not the filesystem
+or PDF semantics. Browser regressions reproduce missing figures after project
+replacement/cache flush, old-entry export and deleted export inputs; unit tests
+exercise edits and disposal during delayed PDF inspection and lazy setup.
+
 ## Other source-state decisions
 
 Preamble reuse now compares exact preamble text. Format checkpoints serialize

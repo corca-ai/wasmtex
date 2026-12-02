@@ -10,6 +10,7 @@
  *
  * Pure and dependency-free: unit-tested, and safe to call on every keystroke.
  */
+import { stripTexComments } from './tex-comments'
 
 export type TexEngine = 'pdflatex' | 'xelatex' | 'lualatex'
 
@@ -64,14 +65,6 @@ function normalizeEngineName(raw: string): TexEngine | null {
   return null
 }
 
-/** Strip LaTeX line comments (a `%` not escaped as `\%`), keeping the prefix char.
- *  A `%` is a comment when preceded by an EVEN backslash run (`\\%` is an escaped
- *  backslash then a comment); only an odd run (`\%`) is a literal percent. Mirrors the
- *  canonical `stripTexComments` — a single-char lookbehind would miss the `\\%` case. */
-function stripComments(text: string): string {
-  return text.replace(/(^|[^\\])((?:\\\\)*)%.*$/gm, '$1$2')
-}
-
 /**
  * The preamble used for heuristics: everything before `\begin{document}` (capped,
  * else an 8 KB head), with comments removed so a commented-out `\directlua` or
@@ -80,7 +73,7 @@ function stripComments(text: string): string {
 function preambleOf(source: string): string {
   const idx = source.indexOf('\\begin{document}')
   const head = idx >= 0 ? source.slice(0, idx) : source.slice(0, 8192)
-  return stripComments(head)
+  return stripTexComments(head)
 }
 
 /** Names of all `\usepackage`/`\RequirePackage` arguments in `preamble`. */

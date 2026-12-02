@@ -206,6 +206,7 @@ export declare class WasmTexCompiler {
     /** Sibling compiler for accessible (tagged PDF) exports (#84); created on first export so
      *  the interactive engine and its snapshot are never disturbed. */
     private exportCompiler;
+    private exportInFlight;
     private exportSynced;
     constructor(options?: WasmTexCompilerOptions);
     /** Engine options shared by every engine kind (binary-specific bits are set
@@ -344,6 +345,8 @@ export declare class WasmTexCompiler {
     private assertRevision;
     private invalidateOperation;
     private retireEngines;
+    /** Siblings own their entry path, project files and generated output cache. */
+    private retireSiblingCompilers;
     private dropGeneratedFile;
     private auxiliaryDependencyObservations;
     /** Attach the manifest only here, above every engine and auxiliary backend. The
