@@ -21,7 +21,7 @@
  *   follows up with a full compile, exactly as for #55.
  */
 import type { CompileResult, HeapCheckpointArm, HeapCheckpointRecord } from '../types'
-import { firstDifference, hashString, includePositions } from './checkpoint-boundaries'
+import { firstDifference, includePositions } from './checkpoint-boundaries'
 import { normalizeProjectDependencyPath } from './dependency-manifest'
 import { editTouchesLabels } from './incremental'
 import { extractPreamble } from './preamble-utils'
@@ -62,10 +62,9 @@ interface Checkpoint {
   path?: string
   id: string
   line: number
-  /** Length and hash of the main-file prefix (up to the start of `line`) it was taken on. */
-  prefixLength: number
-  prefixHash: string
-  /** Content hashes of the project text files TeX had opened when it was taken. */
+  /** Exact consumed prefix, ending at the start of `line`. Strings are immutable. */
+  prefix: string
+  /** Exact contents of project text files TeX had opened when it was taken. */
   inputs: Map<string, string>
   /** Raw recorder reads; absent evidence cannot admit resource-sensitive resumes. */
   inputPaths: string[] | null
@@ -180,6 +179,8 @@ export class HeapCheckpointCompiler {
   private lastMain: string | null = null
   private seq = 0
   private tick = 0
+  /** Invalidate in-flight resume results without reusing an earlier generation. */
+  private generation = 0
 
   constructor(engine: HeapCheckpointEngine, options: HeapCheckpointOptions = {}) {
     this.engine = engine
@@ -265,9 +266,9 @@ export class HeapCheckpointCompiler {
         (cp) =>
           cp.path === path &&
           this.covers(cp, source, files, source.length) &&
-          cp.prefixLength <= offset,
+          cp.prefix.length <= offset,
       )
-      .sort((a, b) => b.prefixLength - a.prefixLength)[0]
+      .sort((a, b) => b.prefix.length - a.prefix.length)[0]
     if (local) return local.id
     const checkpoint = this.findValid(
       source,
@@ -280,6 +281,7 @@ export class HeapCheckpointCompiler {
   }
 
   reset(): void {
+    this.generation++
     this.checkpoints.clear()
     this.last = null
     this.lastMain = null
@@ -290,6 +292,7 @@ export class HeapCheckpointCompiler {
    * read that file, including through a precompiled preamble. Older workers
    * lack this proof and retain their conservative reset behavior. */
   invalidateFile(path: string, content?: string | Uint8Array): void {
+    this.generation++
     if (projectPath(path) !== path) {
       this.reset()
       return
@@ -299,8 +302,7 @@ export class HeapCheckpointCompiler {
       if (
         checkpoint.path === path &&
         typeof content === 'string' &&
-        hashString(content.slice(0, checkpoint.prefixLength)) === checkpoint.prefixHash &&
-        content.length >= checkpoint.prefixLength
+        content.startsWith(checkpoint.prefix)
       )
         continue
       if (
@@ -468,7 +470,9 @@ export class HeapCheckpointCompiler {
     if (!checkpoint) return null
     checkpoint.lastUsed = ++this.tick
     const arms = this.armsForFullCompile(source, files, extraOffset, hint)
+    const generation = this.generation
     const result = await this.engine.compileFromHeapCheckpoint(checkpoint.id, arms)
+    if (generation !== this.generation) return null
     if (!result.pdf) {
       // The worker could not resume (crashed state, evicted): forget it, let the caller go full.
       this.checkpoints.delete(checkpoint.id)
@@ -507,17 +511,18 @@ export class HeapCheckpointCompiler {
   private covers(cp: Checkpoint, source: string, files: SourceSet, editOffset: number): boolean {
     const target = cp.path ? files.get(cp.path) : source
     if (target === undefined) return false
-    const start = lineStartOffset(target, cp.line)
-    if (start < 0 || (!cp.path && start > editOffset) || start !== cp.prefixLength) return false
-    if (hashString(target.slice(0, start)) !== cp.prefixHash) return false
-    if (cp.path && cp.inputs.get(this.mainFile) !== hashString(source)) return false
+    if (!cp.path && cp.prefix.length > editOffset) return false
+    // An exact prefix preserves its newlines too, so the captured line start
+    // needs no rescan. Do not substitute a fingerprint for this proof.
+    if (!target.startsWith(cp.prefix)) return false
+    if (cp.path && cp.inputs.get(this.mainFile) !== source) return false
     return this.inputsMatch(cp, files)
   }
 
   private inputsMatch(cp: Checkpoint, files: SourceSet): boolean {
-    for (const [path, hash] of cp.inputs) {
+    for (const [path, original] of cp.inputs) {
       const content = files.get(path)
-      if (content === undefined || hashString(content) !== hash) return false
+      if (content !== original) return false
     }
     return true
   }
@@ -545,14 +550,13 @@ export class HeapCheckpointCompiler {
       const path = projectPath(raw)
       if (!path || path === (record.path ?? this.mainFile)) continue
       const content = files.get(path)
-      if (content !== undefined) inputs.set(path, hashString(content))
+      if (content !== undefined) inputs.set(path, content)
     }
     this.checkpoints.set(record.id, {
       id: record.id,
       ...(path ? { path } : {}),
       line: record.line,
-      prefixLength: start,
-      prefixHash: hashString(target.slice(0, start)),
+      prefix: target.slice(0, start),
       inputs,
       inputPaths: record.inputs ? [...record.inputs] : null,
       inputsComplete: record.inputsComplete === true,

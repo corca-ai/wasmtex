@@ -1,0 +1,74 @@
+# Formal verification
+
+The checkpoint SDK uses exact immutable source strings as evidence. It checks a
+consumed prefix with `startsWith` and previously read inputs with string equality;
+a fingerprint is not proof of equality. An edit or reset advances a generation,
+and a pending resume from an older generation cannot register new proofs.
+This changes neither engine artifacts nor the worker's checkpoint memory budget.
+Source references and prefix strings live with their checkpoints, outside that
+worker byte budget; clones share immutable strings but own their proof maps.
+
+## Verified boundary
+
+[`Checkpoint.lean`](../verification/checkpoints/Checkpoint.lean) models text as
+UTF-16 code units, matching JavaScript offsets, including unpaired surrogates.
+It proves that replacing a suffix after a captured line start preserves that
+start, and that exact prefix admission is equivalent to rescanning the line
+and comparing its prefix. It also states observed-input equality and generation
+invalidation properties. Lean 4.30.0 checks the proofs without `sorry`, extra
+axioms or native decision procedures. The printed dependencies are Lean's
+standard `propext` and `Quot.sound`.
+
+The proof does not assume a 32-bit hash is injective and does not prove the old
+hash-based implementation correct. Hash collisions are an intentional bug fix;
+all exact-equality decisions are preserved. There is no verified TypeScript
+compiler or TeX semantics in this proof. JavaScript string operations, immutable
+strings, valid engine records and the existing recorder completeness contract
+remain implementation assumptions. The natural-number generation model assumes
+a session never exhausts JavaScript's exact integer range.
+
+The Lean reference emits 1,452 short-text cases for the actual built SDK. Unit
+tests additionally cover generated edits, collisions, input removal, cloned
+proofs and delayed completion. The browser regression demonstrates the old SDK
+retaining `Aa` in a preview after an edit to the colliding string `BB`.
+
+## Lifecycle model
+
+[`CheckpointLifecycle.tla`](../verification/checkpoints/CheckpointLifecycle.tla)
+models capture, selection, edit, reset, eviction and delayed resume completion.
+Two source values collide under the legacy fingerprint, two checkpoint IDs and
+up to two invalidations bound the model. TLC checks that held evidence matches
+its observed source, no stale completion is accepted, and pending requests
+settle under weak fairness of completion. Fairness assumes the engine eventually
+responds; this is not a timeout or crash-recovery proof. The model abstracts one
+observed source dependency, not the full filesystem or worker allocation graph.
+
+Both legacy configurations must fail their safety invariants. They reproduce
+hash-collision admission and stale completion after invalidation, respectively.
+The corrected configuration exhausts its reachable finite state graph. This is
+bounded model checking, not an unbounded proof of the JavaScript lifecycle.
+
+## Reproduce
+
+Install Lean from the exact `verification/checkpoints/lean-toolchain`, Node 24,
+and Java 21 or newer. Download TLC 1.8.0's `tla2tools.jar` from the
+[official release](https://github.com/tlaplus/tlaplus/releases/tag/v1.8.0) and
+verify SHA-256 `71c10e61d3ffe3b55549a9915142f5e2da106449d83119ee5418524ac719aae7`.
+From this repository, after building the committed SDK:
+
+```sh
+npm run build:lib
+node scripts/check-checkpoint-proof.mjs
+TLA2TOOLS_JAR=/path/to/tla2tools.jar node scripts/check-checkpoint-models.mjs
+npx vitest run src/engine/heap-checkpoints.test.ts
+TEXLIVE_VERSION=2026 npx playwright test checkpoint-source-proof --workers=1
+node --expose-gc scripts/bench-checkpoint-validation.mjs
+```
+
+`LEAN` and `JAVA` may name installed executables. The proof runner checks Lean's
+version and keeps intermediate files outside the checkout. CI runs both proof
+commands; annual browser qualification runs the source-collision regression.
+The benchmark accepts a built `heap-checkpoints.js` module path for A/B runs. It
+measures SDK validation and Node heap after GC, not TeX execution or browser RSS.
+See [engine testing](engine-testing.md) for whole-compilation measurements and
+[the December record](history/checkpoint-proof-2026-12.md) for adoption evidence.

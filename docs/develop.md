@@ -120,6 +120,9 @@ the official install source; pin its commit and follow the [installation contrac
 
 ## Testing
 
+[Formal verification](formal-verification.md) owns the Lean/TLC checkpoint checks
+and their implementation boundary; the CI checkpoint-proofs job runs them.
+
 The [runtime verification map](testing-map.md) connects behaviors, failure/race
 scenarios, existing tests, CI gates and remaining gaps. Coverage exclusions do
 not mean those modules have no unit tests. Update the map when changing this

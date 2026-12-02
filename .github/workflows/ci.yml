@@ -34,6 +34,37 @@ permissions:
   actions: read
 
 jobs:
+  checkpoint-proofs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/cache@v6
+        with:
+          path: ~/.elan
+          key: lean-checkpoints-${{ runner.os }}-4.30.0-elan-4.1.2
+      - name: Install pinned Lean toolchain
+        run: |
+          if [ ! -x "$HOME/.elan/bin/elan" ]; then
+            curl -fsSL https://raw.githubusercontent.com/leanprover/elan/v4.1.2/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+            sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          fi
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.30.0
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Prove prefix equivalence and compare the built implementation
+        run: node scripts/check-checkpoint-proof.mjs
+      - name: Check lifecycle invariants and both known counterexamples
+        env:
+          TLA2TOOLS_JAR: ${{ runner.temp }}/tla2tools.jar
+        run: |
+          curl -fsSL https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar -o "$TLA2TOOLS_JAR"
+          echo "71c10e61d3ffe3b55549a9915142f5e2da106449d83119ee5418524ac719aae7  $TLA2TOOLS_JAR" | sha256sum --check
+          node scripts/check-checkpoint-models.mjs
+
   heap-growth-qualification:
     if: github.event_name == 'workflow_dispatch' && inputs.heap_growth
     uses: ./.github/workflows/heap-growth-qualification.yml
@@ -139,6 +170,12 @@ jobs:
         run: npx playwright test e2e/checkpoint-output-collision.spec.ts --workers=1
         env:
           TEXLIVE_VERSION: ${{ matrix.year }}
+
+      - name: Exact checkpoint source proof on Chromium
+        run: npx playwright test e2e/checkpoint-source-proof.spec.ts --workers=1
+        env:
+          TEXLIVE_VERSION: ${{ matrix.year }}
+          TEXLIVE_URL: ${{ matrix.mirror }}
 
   # The published library bundle (`lib/`) is committed so `github:` installs resolve
   # `exports` without a build step (#146). Rebuild it and fail if it drifts from `src/`,

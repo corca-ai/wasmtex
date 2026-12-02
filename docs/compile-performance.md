@@ -13,6 +13,7 @@ gains from unchanged warm-edit CPU and records transfer/memory costs.
 
 | Area | Current implementation | Boundary / cost |
 | --- | --- | --- |
+| Checkpoint source validation | Exact immutable text evidence avoids repeated hashing and line-start scans. | Retains source references with each proof; no engine-memory reduction claim. See [formal verification](formal-verification.md). |
 | pdfTeX startup | Worker boot overlaps format, map and Bloom downloads; resolver helpers are bundled with the controller. | Installation still waits for worker readiness and preserves caller/durable warmup precedence. |
 | First pdfTeX dependency fetches | Capable workers accept bounded, parallel HTTP-response preparation inferred from literal source declarations. | No filesystem path or resolver alias exists before real demand. At most 128 requests, eight concurrent fetches, 8 MiB retained responses and a 1.5 s deadline; unused downloads are possible. Repeated compiles skip preparation. |
 | Initial PDF observation | An optional observer receives an independent first-successful-pass PDF while bibliography/references settle. | Provisional display only; final result, SyncTeX and dependency publication remain authoritative. No observer means no extra PDF copy. |

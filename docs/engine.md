@@ -605,6 +605,11 @@ See [Checkpoint engine build](engine-build.md#checkpoint-engine-build-wasmtex-pd
 
 ## Heap checkpoint allocation
 
+The SDK validates consumed prefixes and observed text inputs by exact string
+equality, not content fingerprints. Edits and resets invalidate pending resume
+results. [Formal verification](formal-verification.md) owns these proofs and
+their implementation limits.
+
 The checkpoint controller reserves its Asyncify buffer before capturing the
 initial heap. Every full reset therefore retains the allocator's ownership of
 that buffer, and later TeX allocations cannot overwrite a pending unwind.
