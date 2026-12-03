@@ -13,7 +13,7 @@ export interface BibFileReader {
 export function rebuildBibIndex(fs: BibFileReader, index: ProjectIndex): void {
   const files = new Map<string, ParsedBibFile>()
   for (const path of fs.listFiles()) {
-    if (!path.endsWith('.bib')) continue
+    if (!/\.bib$/i.test(path)) continue
     const content = fs.readFile(path)
     if (typeof content === 'string') files.set(path, parseBibFileData(content, path))
   }

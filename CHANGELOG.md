@@ -28,6 +28,19 @@ breaking changes are called out under **Changed** with a ⚠️ marker.
   to its initialization, and reject completed warmup after termination.
 - Reinstall retained XeLaTeX/LuaLaTeX formats after worker restart, and share
   concurrent Unicode initialization through auxiliary-worker readiness.
+- Route bibliography stages from current auxiliary output, including class- and
+  package-loaded biblatex; ignore stale BCF files after selecting BibTeX.
+- Emit valid biblatex-lite BBL headers, reference sections, data-list identities,
+  name groups and author-year label fields that both annual engines can consume.
+- Recognize spaced package declarations, `RequirePackage` and preceding package
+  options, without confusing longer package names with `biblatex`.
+- Index project package/class sources and upper-case bibliography extensions;
+  keep macro parameterized includes out of literal missing-file diagnostics and
+  preserve section context after active-tilde definitions.
+
+### Added
+
+- Export literal package-option and Biber auxiliary-protocol readers for hosts.
 
 ### Changed
 

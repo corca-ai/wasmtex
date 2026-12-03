@@ -15,15 +15,34 @@ import { stripTexComments } from './tex-comments'
 
 export type BibliographyMode = 'biblatex' | 'bibtex' | 'none'
 
+/** Read literal package options and preceding PassOptionsToPackage, preserving load order. */
+export function latexPackageOptions(source: string, packageName: string): string | null {
+  const pending: string[] = []
+  const declarations =
+    /\\(?:usepackage|RequirePackage)\s*(?:\[([^\]]*)\]\s*)?\{([^}]*)\}|\\PassOptionsToPackage\s*\{([^}]*)\}\s*\{([^}]*)\}/g
+  for (const match of stripTexComments(source).matchAll(declarations)) {
+    const names = match[2] ?? match[4]!
+    if (!names.split(',').some((name) => name.trim() === packageName)) continue
+    if (match[4] !== undefined) pending.push(match[3]!)
+    else return [...pending, match[1] ?? ''].join(',')
+  }
+  return null
+}
+
+/** Current biblatex/Biber aux protocol, excluding classic and biblatex/BibTeX jobs. */
+export function isBiberAuxiliary(aux: string): boolean {
+  return /(?:^|\n)\\abx@aux@/.test(aux) && !/\\bibdata\s*\{/.test(aux)
+}
+
 /** Detect which bibliography toolchain a LaTeX source needs. */
 export function detectBibliographyMode(source: string): BibliographyMode {
   // Strip comments so commented-out directives don't trigger detection.
   const code = stripTexComments(source)
-  if (/\\usepackage(?:\[[^\]]*\])?\{[^}]*\bbiblatex\b[^}]*\}/.test(code)) return 'biblatex'
+  if (latexPackageOptions(code, 'biblatex') !== null) return 'biblatex'
   if (
     /\\bibliography\b/.test(code) ||
     /\\bibliographystyle\b/.test(code) ||
-    /\\begin\{thebibliography\}/.test(code)
+    /\\begin\s*\{thebibliography\}/.test(code)
   ) {
     return 'bibtex'
   }
@@ -88,11 +107,11 @@ export async function runRemoteBibliography(
 
 /** Parse the `backend=...` option of `\usepackage[...]{biblatex}` (default `biber`). */
 export function detectBiblatexBackend(source: string): 'biber' | 'bibtex' {
-  // Strip comments first (mirroring detectBibliographyMode) so a commented-out directive
-  // isn't read ahead of the live \usepackage{biblatex}.
-  const code = stripTexComments(source)
-  const m = code.match(/\\usepackage\[([^\]]*)\]\{[^}]*\bbiblatex\b[^}]*\}/)
-  return m && /\bbackend\s*=\s*bibtex\b/.test(m[1]!) ? 'bibtex' : 'biber'
+  return /(?:^|,)\s*backend\s*=\s*\{?\s*bibtex\s*\}?\s*(?:,|$)/.test(
+    latexPackageOptions(source, 'biblatex') ?? '',
+  )
+    ? 'bibtex'
+    : 'biber'
 }
 
 /** Map the biblatex `sorting=` option to the lite backend's supported schemes: `none` (cite
@@ -122,6 +141,8 @@ export interface BblInput {
   citedKeys: string[]
   /** biblatex sorting scheme. `nty` = name/title/year; `none` = cite order. */
   sort?: 'nty' | 'none'
+  /** Emitted control file, when available, to identify the default refsection's data list. */
+  bcf?: string
 }
 
 /** A pluggable bibliography backend: turns cited entries into a `.bbl`. */
@@ -204,20 +225,37 @@ function safe(value: string): string {
 function nameField(raw: string): string {
   const names = parseNames(raw)
   const blocks = names
-    .map((n) => `    {{family={${safe(n.family)}},given={${safe(n.given)}}}}%`)
+    .map((n) => `    {{}{family={${safe(n.family)}},given={${safe(n.given)}},}}%`)
     .join('\n')
   return `  \\name{author}{${names.length}}{}{%\n${blocks}\n  }`
 }
 
 function entryBlock(entry: BibEntry): string {
   const lines = [`\\entry{${safe(entry.key)}}{${safe(entry.type)}}{}{}`]
-  if (entry.author) lines.push(nameField(entry.author))
+  if (entry.author) lines.push(nameField(entry.author), '  \\field{labelnamesource}{author}')
+  if (entry.title) lines.push('  \\field{labeltitlesource}{title}')
+  if (entry.year) lines.push('  \\field{labeldatesource}{year}')
   for (const field of ['title', 'year', 'journal'] as const) {
     const value = entry[field]
-    if (value) lines.push(`  \\field{${field}}{${safe(value)}}`)
+    if (value)
+      lines.push(`  \\field{${field === 'journal' ? 'journaltitle' : field}}{${safe(value)}}`)
   }
   lines.push('\\endentry')
   return lines.join('\n')
+}
+
+/** Keep the engine's data-list identity even when a style's sort falls back to nty. */
+function defaultDataList(input: BblInput): { name: string; sort: 'nty' | 'none' } {
+  for (const match of (input.bcf ?? '').matchAll(/<bcf:datalist\b([^>]*)>/g)) {
+    const attributes = match[1]!
+    if (!/\bsection="0"/.test(attributes) || !/\btype="entry"/.test(attributes)) continue
+    const name = attributes.match(/\bname="([^"]+)"/)?.[1]
+    if (!name) continue
+    const sort = /\bsortingtemplatename="none"/.test(attributes) ? 'none' : 'nty'
+    return { name, sort }
+  }
+  const sort = input.sort ?? 'nty'
+  return { name: `${sort}/global//global/global/global`, sort }
 }
 
 /**
@@ -226,6 +264,7 @@ function entryBlock(entry: BibEntry): string {
  * fields). Documented subset — full biblatex fidelity is the Biber backend's job.
  */
 export function generateBiblatexBbl(input: BblInput): string {
+  const datalist = defaultDataList(input)
   const byKey = new Map(input.entries.map((e) => [e.key, e]))
   // De-duplicate cited keys (a key cited twice must appear once) preserving
   // first-cite order; a repeated `\entry` makes biblatex reject the .bbl.
@@ -235,22 +274,23 @@ export function generateBiblatexBbl(input: BblInput): string {
   // Code-point comparator, NOT localeCompare: the .bbl is a content-addressed artifact
   // reused across hosts, and locale-dependent collation of accented chars would make its
   // byte order host-dependent, breaking cross-host parity.
-  if (input.sort !== 'none')
+  if (datalist.sort !== 'none')
     cited.sort((a, b) => {
       const ka = sortKey(a)
       const kb = sortKey(b)
       return ka < kb ? -1 : ka > kb ? 1 : 0
     })
 
-  const datalist =
-    input.sort === 'none' ? 'none/global//global/global' : 'nty/global//global/global'
   const body = cited.map(entryBlock).join('\n')
   return [
-    '\\begin{refsection}',
-    `\\datalist[entry]{${datalist}}`,
+    '% $ biblatex auxiliary file $',
+    '% $ biblatex bbl format version 3.3 $',
+    '\\refsection{0}',
+    `\\datalist[entry]{${safe(datalist.name)}}`,
     body,
     '\\enddatalist',
-    '\\end{refsection}',
+    '\\endrefsection',
+    '\\endinput',
     '',
   ].join('\n')
 }

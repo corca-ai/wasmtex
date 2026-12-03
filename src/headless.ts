@@ -16,10 +16,9 @@ import {
 import { runBiberBackend } from './engine/biber-backend'
 import {
   type BibliographyStageRequest,
-  detectBiblatexBackend,
   detectBiblatexSort,
-  detectBibliographyMode,
   generateBiblatexBbl,
+  isBiberAuxiliary,
   parseBcfCitedKeys,
   resolveBstFile,
   runRemoteBibliography,
@@ -705,7 +704,7 @@ export class WasmTexCompiler {
   private projectSources(): string[] {
     return this.fs
       .listFiles()
-      .filter((path) => /\.(?:tex|sty|cls)$/.test(path))
+      .filter((path) => /\.(?:tex|sty|cls|ltx)$/i.test(path))
       .map((path) => this.fs.readFile(path))
       .filter((content) => typeof content === 'string')
   }
@@ -2472,8 +2471,8 @@ export class WasmTexCompiler {
   private updateIndexForFile(path: string, content: FileContent): void {
     if (this.opts.epsConverter && /\.eps$/i.test(path)) this.projectEps.add(path)
     if (typeof content !== 'string') return
-    if (path.endsWith('.tex')) this.projectIndex.updateFile(path, content)
-    if (path.endsWith('.bib')) this.updateBibIndex()
+    if (/\.(?:tex|sty|cls|ltx)$/i.test(path)) this.projectIndex.updateFile(path, content)
+    if (/\.bib$/i.test(path)) this.updateBibIndex()
   }
 
   private updateBibIndex(): void {
@@ -2731,11 +2730,7 @@ export class WasmTexCompiler {
     mainBase: string,
     outputPath: string,
   ): Promise<string | null> {
-    if (!this.fs.listFiles().some((path) => path.endsWith('.bib'))) return null
-    // Biber documents belong to the biblatex stage, even if stale aux files still cite.
-    const source = this.mainSource()
-    if (detectBibliographyMode(source) === 'biblatex' && detectBiblatexBackend(source) === 'biber')
-      return null
+    if (!this.fs.listFiles().some((path) => /\.bib$/i.test(path))) return null
     if (this.authoredOutput(outputPath)) return null
     // Chapters written by `\include` keep their citations in their own aux files.
     const aux = (
@@ -2763,15 +2758,16 @@ export class WasmTexCompiler {
     const mainEngine = this.engine
     if (!mainEngine) return false
     if (!result.success && !result.pdf) return false
-    const source = this.mainSource()
-    if (detectBibliographyMode(source) !== 'biblatex') return false
-    // With `backend=bibtex` biblatex writes classic aux commands and no fresh `.bcf`.
-    const biber = detectBiblatexBackend(source) === 'biber'
-    if (!biber) return false
+    const source = this.projectSources().join('\n')
 
     const mainBase = this.jobBase
     const outputPath = `${mainBase}.bbl`
     if (this.authoredOutput(outputPath)) return false
+    // The emitted protocol handles class/package-loaded biblatex and backend
+    // options that static source detection cannot resolve. A stale BCF alone
+    // cannot select Biber after the document switches to BibTeX.
+    const aux = (await this.operations.observe(mainEngine.readFile(`${mainBase}.aux`))).resume()
+    if (!aux || !isBiberAuxiliary(aux)) return false
     // biblatex emits the `.bcf` only once `\usepackage{biblatex}` ran; bail until it exists so
     // a stale/absent control file can't drive an empty bibliography.
     const bcf = (await this.operations.observe(mainEngine.readFile(`${mainBase}.bcf`))).resume()
@@ -2779,7 +2775,7 @@ export class WasmTexCompiler {
 
     const bibFiles = this.collectBibFiles()
     const backend = this.opts.backends?.resolve(BIBER_STAGE) ?? null
-    // biblatex-lite, the fallback, reads only the sort option from the source.
+    // biblatex-lite uses emitted data-list settings, with source sort hints as a fallback.
     const input = { control: `${detectBiblatexSort(source)}\n${bcf}`, files: bibFiles }
     if (this.matchesBibliographyRequest(outputPath, input, backend))
       return this.reuseGeneratedOutput(outputPath)
@@ -2887,7 +2883,7 @@ export class WasmTexCompiler {
     const citedKeys = parseBcfCitedKeys(bcf)
     // `\nocite{*}` records a `*` key in the .bcf — expand it to every entry, in .bib order.
     const keys = citedKeys.includes('*') ? entries.map((e) => e.key) : citedKeys
-    return generateBiblatexBbl({ entries, citedKeys: keys, sort: detectBiblatexSort(source) })
+    return generateBiblatexBbl({ entries, citedKeys: keys, sort: detectBiblatexSort(source), bcf })
   }
 
   /**
@@ -2969,7 +2965,7 @@ export class WasmTexCompiler {
   private collectBibFiles(): Record<string, string> {
     const bibFiles: Record<string, string> = {}
     for (const path of this.fs.listFiles()) {
-      if (!path.endsWith('.bib')) continue
+      if (!/\.bib$/i.test(path)) continue
       const content = this.fs.readFile(path)
       if (typeof content === 'string') bibFiles[path] = content
     }

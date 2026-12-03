@@ -2,6 +2,30 @@ import { describe, expect, it } from 'vitest'
 import { parseLatexFile } from '../latex-parser'
 
 describe('parseLatexFile', () => {
+  it('keeps real labels after an active-tilde primitive definition', () => {
+    const result = parseLatexFile(
+      '\\def~{\\hphantom{0}}\n\\section{Visible}\\label{visible}',
+      'main.tex',
+    )
+    expect(result.labels.map(({ name }) => name)).toEqual(['visible'])
+    expect(result.labels[0]?.context?.title).toBe('Visible')
+  })
+
+  it('does not resolve parameterized input templates as literal project paths', () => {
+    const source =
+      String.raw`\newcommand{\load}[1]{\input{sections/#1}}
+\def\maker{\def\nested##1{\input{sections/##1}}}
+\input{missing}
+\catcode` +
+      '`' +
+      String.raw`\#=12
+\input{chap#1.tex}`
+    expect(parseLatexFile(source, 'main.tex').includes.map(({ path }) => path)).toEqual([
+      'missing',
+      'chap#1.tex',
+    ])
+  })
+
   // --- Labels ---
   describe('labels', () => {
     it('extracts \\label{...}', () => {

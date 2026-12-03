@@ -696,11 +696,22 @@ function extractEnvironmentDefs(ctx: Ctx, symbols: FileSymbols): void {
   }
 }
 
-function extractIncludes(ctx: Ctx, symbols: FileSymbols): void {
+function extractIncludes(
+  ctx: Ctx,
+  symbols: FileSymbols,
+  definitions: Array<[number, number]>,
+): void {
   for (const m of ctx.masked.matchAll(INPUT_RE)) {
     const braceIdx = ctx.masked.indexOf('{', m.index + m[1]!.length + 1)
     if (braceIdx < 0) continue
     const path = extractBraceContent(ctx.masked, braceIdx, ctx.groupEnds)
+    // A replacement template can substitute parameters, including nested definitions.
+    if (
+      path &&
+      /#[1-9]/u.test(path) &&
+      definitions.some(([start, end]) => start <= m.index && m.index < end)
+    )
+      continue
     if (path) {
       symbols.includes.push({
         path,
@@ -1370,7 +1381,14 @@ const DEFINITION_SCOPE_RE = new RegExp(
   'g',
 )
 
-function declarationNameEnd(masked: string, start: number, ends: GroupEndIndex): number | null {
+function declarationNameEnd(
+  masked: string,
+  start: number,
+  ends: GroupEndIndex,
+  command: string,
+): number | null {
+  // Tilde is active under the standard TeX catcodes and can be a definition target.
+  if (masked[start] === '~' && /^(?:def|gdef|edef|xdef)$/.test(command)) return start + 1
   const group = indexedInvocationGroup(masked, start, ends)
   if (group?.delimiter === 'required') return group.end
   const token = /^\\(?:[A-Za-z@]+|[^A-Za-z@\r\n])/.exec(masked.slice(start))
@@ -1387,7 +1405,7 @@ function macroDefinitionSpans(
   const scanner = new RegExp(DEFINITION_SCOPE_RE)
   for (let match = scanner.exec(masked); match; match = scanner.exec(masked)) {
     if (!commandStarts.has(match.index)) continue
-    const nameEnd = declarationNameEnd(masked, scanner.lastIndex, ends)
+    const nameEnd = declarationNameEnd(masked, scanner.lastIndex, ends, match[1]!)
     const end = nameEnd === null ? masked.length : definitionEnd(masked, nameEnd, match[1]!, ends)
     spans.push([match.index, end])
     // A replacement is not executed here. In particular a bare declaration token
@@ -1423,7 +1441,7 @@ function definitionNameSpans(ctx: Ctx): Array<[number, number]> {
     let start = command.end
     if (ctx.masked[start] === '*') start++
     start = skipSpace(ctx.masked, start)
-    const end = declarationNameEnd(ctx.masked, start, ctx.groupEnds)
+    const end = declarationNameEnd(ctx.masked, start, ctx.groupEnds, command.name)
     if (end === null) continue
     spans.push([start, end])
     consumedEnd = end
@@ -1920,7 +1938,7 @@ export function parseLatexFile(
   extractBibItems(ctx, symbols)
   extractEnvironments(ctx, symbols)
   extractEnvironmentDefs(ctx, symbols)
-  extractIncludes(ctx, symbols)
+  extractIncludes(ctx, symbols, definitionSpans)
   extractClasses(ctx, symbols)
   extractPackages(ctx, symbols)
   extractColors(ctx, symbols)

@@ -24,6 +24,19 @@ function entry(partial: Partial<BibEntry> & { key: string }): BibEntry {
 }
 
 describe('detectBibliographyMode', () => {
+  it.each([
+    '\\RequirePackage [backend=bibtex] {biblatex}',
+    '\\usepackage\n[backend={bibtex}]\n{other,biblatex}',
+    '\\PassOptionsToPackage{backend=bibtex}{other,biblatex}\n\\RequirePackage{biblatex}',
+  ])('detects the package and effective backend in %s', (source) => {
+    expect(detectBibliographyMode(source)).toBe('biblatex')
+    expect(detectBiblatexBackend(source)).toBe('bibtex')
+  })
+
+  it('does not recognize a longer package name as biblatex', () => {
+    expect(detectBibliographyMode('\\usepackage{biblatex-extra}')).toBe('none')
+  })
+
   it('detects biblatex', () => {
     expect(detectBibliographyMode('\\usepackage{biblatex}')).toBe('biblatex')
     expect(detectBibliographyMode('\\usepackage[backend=biber,style=numeric]{biblatex}')).toBe(
@@ -161,7 +174,7 @@ describe('generateBiblatexBbl', () => {
     const bbl = generateBiblatexBbl({ entries, citedKeys: ['knuth84'] })
     expect(bbl).toContain('\\entry{knuth84}{book}{}{}')
     expect(bbl).not.toContain('unused')
-    expect(bbl).toContain('\\begin{refsection}')
+    expect(bbl).toContain('\\refsection{0}')
     expect(bbl).toContain('\\enddatalist')
   })
 
@@ -182,6 +195,27 @@ describe('generateBiblatexBbl', () => {
   it('preserves cite order when sort is none', () => {
     const bbl = generateBiblatexBbl({ entries, citedKeys: ['lamport94', 'knuth84'], sort: 'none' })
     expect(bbl.indexOf('lamport94')).toBeLessThan(bbl.indexOf('knuth84'))
+  })
+
+  it('uses the emitted default data-list identity and sorting instead of source hints', () => {
+    const bbl = generateBiblatexBbl({
+      entries,
+      citedKeys: ['lamport94', 'knuth84'],
+      sort: 'nty',
+      bcf: '<bcf:datalist section="0" name="none/global//global/global/global" type="entry" sortingtemplatename="none"></bcf:datalist>',
+    })
+    expect(bbl).toContain('\\datalist[entry]{none/global//global/global/global}')
+    expect(bbl.indexOf('lamport94')).toBeLessThan(bbl.indexOf('knuth84'))
+  })
+
+  it('retains a style data-list identity while falling back to the supported nty order', () => {
+    const bbl = generateBiblatexBbl({
+      entries,
+      citedKeys: ['lamport94', 'knuth84'],
+      bcf: '<bcf:datalist section="0" name="nyt/global//global/global/global" type="entry" sortingtemplatename="nyt"></bcf:datalist>',
+    })
+    expect(bbl).toContain('\\datalist[entry]{nyt/global//global/global/global}')
+    expect(bbl.indexOf('knuth84')).toBeLessThan(bbl.indexOf('lamport94'))
   })
 
   it('emits each entry once even if cited repeatedly', () => {

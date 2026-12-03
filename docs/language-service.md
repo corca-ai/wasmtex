@@ -156,6 +156,13 @@ only changed source bytes, while `getDiagnostics()` combines those cached
 results with the current project-index diagnostics.
 
 ### BibTeX / `.bib` parsing
+The headless index accepts `.tex`, `.sty`, `.cls` and `.ltx` sources, and `.bib`
+databases, case-insensitively while preserving the actual project paths. Static
+includes containing macro parameters inside definitions are templates, so they
+do not produce literal missing-file diagnostics. Literal paths containing `#`
+outside definitions remain visible. Standard active-tilde definitions stop at
+their replacement body and do not hide later sections or label context.
+
 Quoted values keep literal quotes protected by balanced braces. Parentheses in
 brace-delimited `@comment` text and parsed `@preamble` values do not consume the
 next entry. Incomplete quoted values retain best-effort recovery for editing.

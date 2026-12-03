@@ -1,6 +1,10 @@
 import { BibEntry } from '../lsp/types.js';
 import { BackendRegistry, BIBTEX_STAGE } from './backend-registry.js';
 export type BibliographyMode = 'biblatex' | 'bibtex' | 'none';
+/** Read literal package options and preceding PassOptionsToPackage, preserving load order. */
+export declare function latexPackageOptions(source: string, packageName: string): string | null;
+/** Current biblatex/Biber aux protocol, excluding classic and biblatex/BibTeX jobs. */
+export declare function isBiberAuxiliary(aux: string): boolean;
 /** Detect which bibliography toolchain a LaTeX source needs. */
 export declare function detectBibliographyMode(source: string): BibliographyMode;
 /** @deprecated Use {@link BIBTEX_STAGE}. Biber has its own `BIBER_STAGE` contract. */
@@ -60,6 +64,8 @@ export interface BblInput {
     citedKeys: string[];
     /** biblatex sorting scheme. `nty` = name/title/year; `none` = cite order. */
     sort?: 'nty' | 'none';
+    /** Emitted control file, when available, to identify the default refsection's data list. */
+    bcf?: string;
 }
 /** A pluggable bibliography backend: turns cited entries into a `.bbl`. */
 export interface BibliographyBackend {

@@ -400,7 +400,10 @@ describe('WasmTexCompiler dependency manifest composition', () => {
         'nested/two.bib': '@book{y,title={Y}}',
       },
     })
-    installFakeEngine(compiler, new FakeEngine('', '<bcf:citekey order="1">x</bcf:citekey>'))
+    installFakeEngine(
+      compiler,
+      new FakeEngine('\\abx@aux@cite{0}{x}', '<bcf:citekey order="1">x</bcf:citekey>'),
+    )
 
     const result = await compiler.compile()
     expect(result.telemetry?.dependencyManifest).toMatchObject({
