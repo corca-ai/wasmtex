@@ -138,8 +138,20 @@ function makeNodeEngineWorker(workerPath: string, wasmPath: string, search = '')
   const earlyMessages: unknown[] = []
   let onmessage: ((ev: { data: unknown }) => void) | null = null
   let onerror: ((err: unknown) => void) | null = null
+  let terminated = false
+  let failure: Error | null = null
+  let pendingError: Error | null = null
+
+  const fail = (error: Error) => {
+    if (terminated || failure) return
+    failure = error
+    earlyMessages.length = 0
+    if (onerror) onerror(error)
+    else pendingError = error
+  }
 
   worker.on('message', (m) => {
+    if (terminated || failure) return
     if (DEBUG)
       dbg(
         'recv',
@@ -150,11 +162,17 @@ function makeNodeEngineWorker(workerPath: string, wasmPath: string, search = '')
   })
   worker.on('error', (e) => {
     dbg('worker error', String(e))
-    onerror?.(e)
+    fail(e)
+  })
+  worker.on('exit', (code) => {
+    // process.exit() and a closed parent port need not emit an error event.
+    // A vanished worker cannot complete startup or any pending command.
+    fail(new Error(`Node engine worker exited unexpectedly (code ${code})`))
   })
 
   return {
     postMessage(message, transfer) {
+      if (failure) throw failure
       if (DEBUG) dbg('send', (message as { cmd?: string })?.cmd)
       // worker_threads clones ArrayBuffers by default; pass the driver's transfer list
       // through so big buffers (format/PDF) move instead of copy.
@@ -172,8 +190,16 @@ function makeNodeEngineWorker(workerPath: string, wasmPath: string, search = '')
     },
     set onerror(fn) {
       onerror = fn
+      if (fn && pendingError) {
+        const error = pendingError
+        pendingError = null
+        fn(error)
+      }
     },
     terminate() {
+      terminated = true
+      earlyMessages.length = 0
+      pendingError = null
       void worker.terminate()
     },
   }

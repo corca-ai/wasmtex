@@ -15,6 +15,9 @@ and [TikZ externalization](#tikz-figure-externalization).
 and a local-asset `fetch` shim. Only one Node host may be active in an SDK module
 instance. A second installation throws before modifying either global, including when
 its options match the active host. Failed setup releases the installation reservation.
+An unexpected worker exit, including exit code zero, fails pending startup and commands.
+The adapter preserves an early worker error until its handler is attached and reports
+the original failure once. Explicit compiler disposal remains ordinary cancellation.
 
 Dispose every compiler using the host before calling its handle's `dispose()`.
 Disposal is idempotent and permits a fresh installation; reusing an older disposed
