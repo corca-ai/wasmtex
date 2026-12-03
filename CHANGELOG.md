@@ -45,6 +45,8 @@ breaking changes are called out under **Changed** with a ⚠️ marker.
   hashing so earlier work cannot restore cleared formats or metadata.
 - Close IndexedDB connections on version changes and reopen after closure, allowing
   database deletion and subsequent cache use without a stale connection.
+- Report durable writes and deletes only after transaction commit, and reject
+  transactions that roll back after their individual request succeeds.
 
 - Decode XML-escaped BCF citation keys and preserve literal ampersands in BBL
   entry identifiers while escaping displayed field text.
