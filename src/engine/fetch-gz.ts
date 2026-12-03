@@ -33,7 +33,7 @@ export async function readResponseWithProgress(
   onProgress?: (pct: number) => void,
   onBytes?: (received: number) => void,
   signal?: AbortSignal,
-): Promise<Uint8Array> {
+): Promise<Uint8Array<ArrayBuffer>> {
   signal?.throwIfAborted()
   const contentLength = Number.parseInt(resp.headers.get('Content-Length') || '0', 10)
   if (!resp.body) {

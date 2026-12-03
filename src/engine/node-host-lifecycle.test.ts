@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { installNodeWorkerHost, type NodeWorkerHostInstallation } from './node-host'
+import { CompileWorkerDriver } from './wasmtex-worker'
 import { createEngineWorker, type EngineWorker, setWorkerFactory } from './worker-host'
 
 describe('Node host installation ownership', () => {
@@ -115,5 +116,60 @@ describe('Node host installation ownership', () => {
     }
     install()
     expect(await echo()).toBe('live worker')
+  })
+
+  it('rejects initialization when a real worker exits before readiness', async () => {
+    writeFileSync(join(publicDir, 'probe.worker.js'), 'process.exit(0)')
+    install()
+    const driver = new CompileWorkerDriver(`${assetBaseUrl}probe.worker.js`, null, '2025')
+    try {
+      await expect(driver.init()).rejects.toThrow(/worker exited.*0/i)
+      expect(driver.getStatus()).toBe('error')
+    } finally {
+      driver.terminate()
+    }
+  })
+
+  it('rejects an in-flight request when a ready worker exits without an error event', async () => {
+    writeFileSync(
+      join(publicDir, 'probe.worker.js'),
+      `self.postMessage({result: 'ok'});
+       self.onmessage = event => { if (event.data.cmd === 'writefile') process.exit(7) }`,
+    )
+    install()
+    const driver = new CompileWorkerDriver(`${assetBaseUrl}probe.worker.js`, null, '2025')
+    try {
+      await driver.init()
+      await expect(driver.writeFile('main.tex', 'document')).rejects.toThrow(/worker exited.*7/i)
+      expect(driver.getStatus()).toBe('error')
+    } finally {
+      driver.terminate()
+    }
+  })
+
+  it('delivers an early worker failure to a later subscriber exactly once', async () => {
+    writeFileSync(join(publicDir, 'probe.worker.js'), 'throw new Error("engine boot failed")')
+    install()
+    const worker = createEngineWorker(`${assetBaseUrl}probe.worker.js`)
+    try {
+      // Observe the dead transport before attaching its error subscriber.
+      await expect
+        .poll(() => {
+          try {
+            worker.postMessage('probe')
+            return null
+          } catch (error) {
+            return error instanceof Error ? error.message : null
+          }
+        })
+        .toBe('engine boot failed')
+      const errors: unknown[] = []
+      worker.onerror = (error) => errors.push(error)
+      worker.onerror = (error) => errors.push(error)
+      expect(errors).toHaveLength(1)
+      expect(errors[0]).toMatchObject({ message: 'engine boot failed' })
+    } finally {
+      worker.terminate()
+    }
   })
 })

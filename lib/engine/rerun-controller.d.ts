@@ -21,10 +21,10 @@ export declare class RerunController {
     reset(): void;
     /**
      * @param log        the compile log for the just-finished pass
-     * @param signature  exact cross-reference state evidence (aux / trace); use
+     * @param signature  exact cross-reference state evidence, or null when incomplete; use
      *                   {@link signatureOf} if you only have the raw content
      */
-    decide(log: string, signature: string, auxiliaryChanged?: boolean): RerunDecision;
+    decide(log: string, signature: string | null, auxiliaryChanged?: boolean): RerunDecision;
 }
 /** Keep exact state evidence: a fingerprint collision cannot establish no progress. */
 export declare function signatureOf(content: string | undefined): string;

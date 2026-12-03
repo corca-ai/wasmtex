@@ -68,6 +68,7 @@ export abstract class WasmTexWorker<
   protected version: TexliveVersion
   /** What the worker reported when it became ready. */
   protected capabilities: TMsg | null = null
+  private initTask: Promise<void> | null = null
 
   constructor(enginePath: string, texliveUrl: string | null, version: TexliveVersion) {
     super(enginePath, texliveUrl)
@@ -75,41 +76,61 @@ export abstract class WasmTexWorker<
   }
 
   async init(): Promise<void> {
+    if (this.initTask) return this.initTask
     if (this.worker) return
+    const task = this.startWorker()
+    this.initTask = task
+    try {
+      await task
+    } finally {
+      if (this.initTask === task) this.initTask = null
+    }
+  }
+
+  override terminate(): void {
+    this.initTask = null
+    super.terminate()
+  }
+
+  private async startWorker(): Promise<void> {
     this.status = 'loading'
-    await new Promise<void>((resolve, reject) => {
-      this.worker = createEngineWorker(this.enginePath)
-      this.worker.onmessage = (ev) => {
-        const data = ev.data as TMsg
-        if (!data.cmd) {
-          if (data.result === 'ok') {
-            this.capabilities = data
-            this.status = 'ready'
-            resolve()
-          } else {
-            this.failInit(reject, new Error('engine failed to initialize'))
-          }
-          return
-        }
-        if (this.handleProtocolMessage(data)) return
-        if (data.cmd === 'downloading' && data.file) {
-          this.onFileDownload?.(data.file)
-          return
-        }
-        if (data.cmd === 'workererror') {
-          this.failInit(reject, workerErrorFromMsg(data))
-          return
-        }
-        this.deliverResponse(`cmd:${data.cmd}`, data)
+    const worker = createEngineWorker(this.enginePath)
+    this.worker = worker
+    await this.waitForStartup((resolve, reject) => {
+      worker.onmessage = (ev) => {
+        if (this.worker !== worker) return
+        this.dispatchMessage(ev.data as TMsg, resolve, reject)
       }
-      this.worker.onerror = (err) => {
-        this.failInit(reject, err)
+      worker.onerror = (err) => {
+        if (this.worker === worker) this.failInit(reject, err)
       }
     })
-    this.worker!.postMessage({
+    this.assertCurrentWorker(worker)
+    worker.postMessage({
       cmd: 'settexliveurl',
       url: resolveTexliveUrl(this.texliveUrl, this.version),
     })
+  }
+
+  private dispatchMessage(data: TMsg, resolve: () => void, reject: (reason: Error) => void): void {
+    if (!data.cmd) {
+      if (data.result === 'ok') {
+        this.capabilities = data
+        this.status = 'ready'
+        resolve()
+      } else this.failInit(reject, new Error('engine failed to initialize'))
+      return
+    }
+    if (this.handleProtocolMessage(data)) return
+    if (data.cmd === 'downloading' && data.file) {
+      this.onFileDownload?.(data.file)
+      return
+    }
+    if (data.cmd === 'workererror') {
+      this.failInit(reject, workerErrorFromMsg(data))
+      return
+    }
+    this.deliverResponse(`cmd:${data.cmd}`, data)
   }
 
   protected handleProtocolMessage(data: TMsg): boolean {

@@ -97,7 +97,8 @@ export class PreambleSnapshotCache {
   private readonly store: BinaryStore
   private readonly maxBytes: number
   private readonly now: () => number
-  private writeChain: Promise<void> = Promise.resolve()
+  private operationChain: Promise<void> = Promise.resolve()
+  private generation = 0
 
   constructor(options: PreambleSnapshotCacheOptions = {}) {
     this.store =
@@ -145,7 +146,22 @@ export class PreambleSnapshotCache {
     return this.store.set(this.indexKey(), encodeJson(index))
   }
 
-  async load(key: string): Promise<DurablePreambleSnapshot | null> {
+  private enqueue<T>(operation: () => Promise<T>): Promise<T> {
+    const run = this.operationChain.then(operation)
+    this.operationChain = run.then(
+      () => undefined,
+      () => undefined,
+    )
+    return run
+  }
+
+  load(key: string): Promise<DurablePreambleSnapshot | null> {
+    // Loading may remove corrupt entries or update their recency. It therefore
+    // shares the save/clear queue instead of writing a stale index afterward.
+    return this.enqueue(() => this.doLoad(key))
+  }
+
+  private async doLoad(key: string): Promise<DurablePreambleSnapshot | null> {
     if (!validDigest(key)) return null
     const [rawMeta, format] = await Promise.all([
       this.store.get(this.metaKey(key)),
@@ -197,9 +213,14 @@ export class PreambleSnapshotCache {
   }
 
   save(snapshot: DurablePreambleSnapshot): Promise<void> {
-    const run = this.writeChain.then(() => this.doSave(snapshot))
-    this.writeChain = run.catch(() => {})
-    return run
+    return this.enqueue(() => this.doSave(snapshot))
+  }
+
+  /** Reject persistence prepared before clear(), including asynchronous dependency hashes. */
+  async saveFrom(read: () => Promise<DurablePreambleSnapshot>): Promise<void> {
+    const generation = this.generation
+    const snapshot = await read()
+    if (generation === this.generation) await this.save(snapshot)
   }
 
   private async doSave(snapshot: DurablePreambleSnapshot): Promise<void> {
@@ -269,9 +290,12 @@ export class PreambleSnapshotCache {
     }
   }
 
-  async clear(): Promise<void> {
-    for (const key of await this.store.keys()) {
-      if (key.startsWith(PREFIX)) await this.store.delete(key)
-    }
+  clear(): Promise<void> {
+    this.generation++
+    return this.enqueue(async () => {
+      for (const key of await this.store.keys()) {
+        if (key.startsWith(PREFIX)) await this.store.delete(key)
+      }
+    })
   }
 }

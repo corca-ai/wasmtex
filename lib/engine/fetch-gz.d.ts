@@ -10,7 +10,7 @@ export declare function readStreamToBuffer(stream: ReadableStream<Uint8Array>): 
  * Content-Length and remains meaningful for transparently decoded responses.
  * Shared by the pdfTeX and Unicode engines.
  */
-export declare function readResponseWithProgress(resp: Response, onProgress?: (pct: number) => void, onBytes?: (received: number) => void, signal?: AbortSignal): Promise<Uint8Array>;
+export declare function readResponseWithProgress(resp: Response, onProgress?: (pct: number) => void, onBytes?: (received: number) => void, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>>;
 /**
  * Fetch a URL, trying `.gz` compressed version first (with DecompressionStream),
  * falling back to the raw URL. Returns null if both fail.

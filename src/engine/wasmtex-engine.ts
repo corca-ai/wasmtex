@@ -359,32 +359,39 @@ export class WasmTexPdftexEngine extends BaseWorkerEngine<WorkerMessage> impleme
       throw new Error('Engine already initialized')
     }
 
-    this.downloadAbort = new AbortController()
+    const downloadAbort = new AbortController()
+    this.downloadAbort = downloadAbort
     this.status = 'loading'
     this.transportPrefetchSupported = false
     this.transportPrefetchAttempted = false
 
-    const ready = new Promise<void>((resolve, reject) => {
-      this.worker = createEngineWorker(this.enginePath)
-
-      this.worker.onmessage = (ev) => {
+    const worker = createEngineWorker(this.enginePath)
+    this.worker = worker
+    const ready = this.waitForStartup((resolve, reject) => {
+      worker.onmessage = (ev) => {
+        if (this.worker !== worker) return
         if (this.handleAssetDownloadMessage(ev.data)) return
         this.dispatchWorkerMessage(ev.data as WorkerMessage, resolve, reject)
       }
 
-      // Settle the init promise on a startup error AND (since this handler is never
-      // re-armed) any spontaneous post-init worker crash — handleWorkerError rejects every
-      // in-flight request so a pending compile() never hangs. After init resolves, `reject`
-      // is a no-op; before, rejectAllPending is a no-op (nothing in flight) — both safe.
-      this.worker.onerror = (err) => {
-        reject(this.handleWorkerError(err))
+      // A ready worker can fail while independent startup downloads are pending.
+      // Cancel that initialization's assets as well as settling command waiters.
+      worker.onerror = (err) => {
+        if (this.worker !== worker) return
+        const error = this.handleWorkerError(err)
+        downloadAbort.abort(error)
+        reject(error)
       }
     })
 
     // Fetch independent inputs while the worker downloads and instantiates WASM.
     // Installation still waits for ready, and warmup retains precedence over map preload.
-    const inputs = this.previewForkInitializing ? undefined : this.prepareInitInputs()
+    const inputs = this.previewForkInitializing
+      ? undefined
+      : this.prepareInitInputs(downloadAbort.signal)
     const [, prepared] = await Promise.all([ready, inputs])
+    downloadAbort.signal.throwIfAborted()
+    this.assertCurrentWorker(worker)
 
     // Set TexLive endpoint — proxied through Vite dev server (/texlive/ → texlive:5001)
     // Note: do NOT use PdfTeXEngine's setTexliveEndpoint() — it has a bug
@@ -397,7 +404,9 @@ export class WasmTexPdftexEngine extends BaseWorkerEngine<WorkerMessage> impleme
       this.worker!.postMessage({ cmd: 'setpreamblesnapshot', enabled: false })
     }
     if (this.previewForkInitializing) {
-      await this.loadEngineBuildId()
+      await this.loadEngineBuildId(downloadAbort.signal)
+      downloadAbort.signal.throwIfAborted()
+      this.assertCurrentWorker(worker)
       return
     }
 
@@ -407,32 +416,38 @@ export class WasmTexPdftexEngine extends BaseWorkerEngine<WorkerMessage> impleme
       if (this.persistentCacheEnabled) this.bloomFilter = prepared.bloom.slice(0)
       this.worker!.postMessage({ cmd: 'loadbloom', data: prepared.bloom }, [prepared.bloom])
     }
+    downloadAbort.signal.throwIfAborted()
+    this.assertCurrentWorker(worker)
 
     await Promise.all([
       this.preloadFormat(prepared.format),
       this.preloadTexliveFile(11, 'pdftex.map', prepared.map),
       this.preambleCache || this.pagePreviewForkSupported
-        ? this.loadEngineBuildId()
+        ? this.loadEngineBuildId(downloadAbort.signal)
         : Promise.resolve(),
     ])
+    downloadAbort.signal.throwIfAborted()
+    this.assertCurrentWorker(worker)
   }
 
-  private async prepareInitInputs() {
+  private async prepareInitInputs(signal: AbortSignal) {
     const format = this.skipFormatPreload
       ? Promise.resolve(null)
-      : this.fetchGzWithProgress(this.formatPath)
-    const assets = this.resolveWarmupCache().then(async (warmup) => {
+      : this.fetchGzWithProgress(this.formatPath, signal)
+    const assets = this.resolveWarmupCache(signal).then(async (warmup) => {
+      signal.throwIfAborted()
       const [map, bloom] = await Promise.all([
         this.warmupPositiveSources.has('11/pdftex.map')
           ? Promise.resolve(null)
-          : this.fetchGzWithProgress(`${this.effectiveTexliveUrl}pdftex/11/pdftex.map`, false),
+          : this.fetchGzWithProgress(
+              `${this.effectiveTexliveUrl}pdftex/11/pdftex.map`,
+              signal,
+              false,
+            ),
         warmup
           ? Promise.resolve(null)
-          : fetchBloomFilter(
-              this.effectiveTexliveUrl,
-              { signal: this.downloadAbort.signal },
-              undefined,
-              (event) => this.onAssetDownload?.(event),
+          : fetchBloomFilter(this.effectiveTexliveUrl, { signal }, undefined, (event) =>
+              this.onAssetDownload?.(event),
             ).catch(() => null),
       ])
       return { warmup, map, bloom }
@@ -441,10 +456,11 @@ export class WasmTexPdftexEngine extends BaseWorkerEngine<WorkerMessage> impleme
     return { ...prepared, format: formatBytes }
   }
 
-  private async loadEngineBuildId(): Promise<void> {
+  private async loadEngineBuildId(signal: AbortSignal): Promise<void> {
     try {
       const response = await fetch(
         `${this.assetBaseUrl}wasmtex/${this.version}/BUILD-RECEIPT.pdftex.json`,
+        { signal },
       )
       if (!response.ok) return
       const receipt = (await response.json()) as {
@@ -452,6 +468,7 @@ export class WasmTexPdftexEngine extends BaseWorkerEngine<WorkerMessage> impleme
         family?: unknown
         texliveYear?: unknown
       }
+      signal.throwIfAborted()
       if (
         typeof receipt.buildId === 'string' &&
         /^[a-f0-9]{64}$/.test(receipt.buildId) &&
@@ -638,10 +655,14 @@ export class WasmTexPdftexEngine extends BaseWorkerEngine<WorkerMessage> impleme
   /**
    * Fetch a URL with optional download-progress tracking for the .fmt preload.
    */
-  private async fetchGzWithProgress(url: string, progress = true): Promise<ArrayBuffer | null> {
+  private async fetchGzWithProgress(
+    url: string,
+    signal: AbortSignal,
+    progress = true,
+  ): Promise<ArrayBuffer | null> {
     const bytes = await this.assetDownloads.read(url, {
       asset: progress ? 'format' : 'data',
-      signal: this.downloadAbort.signal,
+      signal,
       ...(progress && this.onProgress ? { onPercent: this.onProgress } : {}),
     })
     return bytes ? (bytes.buffer as ArrayBuffer) : null
@@ -714,12 +735,13 @@ export class WasmTexPdftexEngine extends BaseWorkerEngine<WorkerMessage> impleme
    * enabled) rehydrated from a previous session, merged with any caller-provided
    * `warmupCache`.
    */
-  private async resolveWarmupCache(): Promise<WarmupCache | undefined> {
+  private async resolveWarmupCache(signal: AbortSignal): Promise<WarmupCache | undefined> {
     let resolved = this.warmupCache
     if (this.persistentCacheEnabled) {
       this.durableCache = new PersistentCache(this.persistentAssetOptions)
       try {
         const stored = await this.durableCache.load()
+        signal.throwIfAborted()
         if (stored) {
           resolved = resolved ? mergeWarmupCaches(stored, resolved) : stored
           // The durable set is already saved; don't re-persist until new downloads.
@@ -729,6 +751,7 @@ export class WasmTexPdftexEngine extends BaseWorkerEngine<WorkerMessage> impleme
         // Corrupt/unavailable durable cache — fall back to the provided warmup only.
       }
     }
+    signal.throwIfAborted()
     this.recordWarmupSources(resolved)
     if (resolved?.bloomFilter) this.bloomFilter = resolved.bloomFilter
     return resolved
@@ -1216,15 +1239,19 @@ export class WasmTexPdftexEngine extends BaseWorkerEngine<WorkerMessage> impleme
       ),
     ].sort()
     this.activePreambleDependencies = new Set(paths)
-    const task = Promise.all(
-      paths.map(async (path) => ({
-        path,
-        sha256: await preambleSha256(this.projectFiles.get(path)!),
-      })),
-    )
-      .then((projectDependencies) =>
-        cache.save({ key, workerHash, format, inputFiles, projectDependencies }),
-      )
+    const task = cache
+      .saveFrom(async () => ({
+        key,
+        workerHash,
+        format,
+        inputFiles,
+        projectDependencies: await Promise.all(
+          paths.map(async (path) => ({
+            path,
+            sha256: await preambleSha256(this.projectFiles.get(path)!),
+          })),
+        ),
+      }))
       .then(() => {
         this.loadedPreambleKey = key
         this.attemptedPreambleKey = key

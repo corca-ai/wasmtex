@@ -39,10 +39,10 @@ export class RerunController {
 
   /**
    * @param log        the compile log for the just-finished pass
-   * @param signature  exact cross-reference state evidence (aux / trace); use
+   * @param signature  exact cross-reference state evidence, or null when incomplete; use
    *                   {@link signatureOf} if you only have the raw content
    */
-  decide(log: string, signature: string, auxiliaryChanged = false): RerunDecision {
+  decide(log: string, signature: string | null, auxiliaryChanged = false): RerunDecision {
     if (!needsRerun(log) && !auxiliaryChanged) {
       // Converged: clear the no-progress baseline. The signature of a pass that did NOT
       // ask for a rerun must not seed it, or a later genuine rerun whose signature happens

@@ -41,11 +41,20 @@ limited JS/TS implementation of common numeric/author-year bibliography fields.
 The classic BibTeX path is independent of both, so `\bibliography` documents
 are unaffected.
 
-The headless `WasmTexCompiler` **drives this automatically**: when it detects
-a biblatex document it reads the `.bcf` the first LaTeX pass emitted, runs a
+The headless `WasmTexCompiler` **drives this automatically**: when the current
+`.aux` records the biblatex/Biber protocol it reads the emitted `.bcf`, runs a
 registered local or server Biber backend (or biblatex-lite by default), injects the
 `.bbl`, and reruns — you don't hand-wire it (see *Server backends* below). The
 low-level primitives are exported for custom (non-headless) hosts:
+
+Routing follows the engine's current auxiliary protocol, including biblatex
+loaded by a class or package. A retained `.bcf` alone cannot select Biber after
+switching to BibTeX. Source detection helpers remain hints:
+`latexPackageOptions(source, name)` reads literal `usepackage`/`RequirePackage`
+options and preceding `PassOptionsToPackage` declarations in load order,
+including balanced option values;
+`isBiberAuxiliary(aux)` recognizes Biber output and rejects a BibTeX `bibdata`
+declaration. These helpers do not execute TeX conditionals or macro expansion.
 
 ```ts
 import {
@@ -67,13 +76,23 @@ matches `preferredId`, else the first supplied backend, else the bundled
 
 ## Supported subset (biblatex-lite)
 
-- Entry filtering to cited keys (`\cite`/`\nocite` order).
+- Entry filtering to cited keys (`\cite`/`\nocite` order), decoding BCF XML
+  entities before matching the literal bibliography key.
 - Sorting: `nty` (name/title/year) or `none` (cite order).
 - Core fields: author (parsed into `family`/`given` name parts), title, year,
   journal.
 
+The output uses biblatex's 3.3 BBL protocol, including its identifying header,
+reference-section commands, data-list name and name-field groups. Both pinned
+annual profiles consume this format. When supplied, `BblInput.bcf` selects the
+default reference section's first entry data list, so a style such as
+`authoryear` can read the output under its own list name. An unsupported sort
+scheme still uses the limited `nty` ordering; the emitted control file takes
+precedence over source hints. Without a control file the default list uses
+`sort`, or `nty` when omitted.
+
 Full biblatex fidelity — every field, name-disambiguation hashes,
-`sortinit`/locale collation, and the complete style set — is the **full Biber
+`sortinit`/locale collation, multiple reference sections/contexts, and the complete style set — is the **full Biber
 backend's** job (see below).
 
 ## Host-provided local Biber
@@ -150,9 +169,9 @@ produced the current file. Both requests include the backend and its version.
 - For BibTeX, the request is the `\citation`, `\bibdata` and `\bibstyle` lines,
   including those in the aux files of `\include`d chapters, plus every database
   and project style.
-- For biblatex, it is the `.bcf`, the sort option and every database. Biber
-  documents use only this stage, even when stale aux files still cite;
-  `backend=bibtex` documents use only the BibTeX stage.
+- For biblatex, it is the `.bcf`, the sort option and every database. The current
+  `.aux` selects Biber versus BibTeX; the source spelling or a stale `.bcf` cannot
+  override that protocol.
 
 An unchanged request runs no backend. A changed request reruns the backend, and
 adds a TeX pass only when the resulting `.bbl` differs from the file that pass

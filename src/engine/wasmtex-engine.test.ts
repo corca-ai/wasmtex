@@ -147,21 +147,35 @@ describe('WasmTexPdftexEngine persistent preamble cache', () => {
     engine.setMainFile('main.tex')
   }
 
+  const rebuiltReply = (inputFiles = ['/work/local.sty']): WorkerReply => ({
+    cmd: 'compile',
+    result: 'ok',
+    status: 0,
+    preambleRebuilt: true,
+    preambleFormat: Uint8Array.of(1, 2, 3).buffer,
+    preambleHash: 'worker-hash',
+    preambleInputFiles: inputFiles,
+  })
+
+  it('does not repopulate cleared snapshots from pending dependency hashing', async () => {
+    const store = new MemoryBinaryStore()
+    const engine = new PreambleTestEngine(options(store))
+    engine.markReady()
+    engine.installProtocol(rebuiltReply())
+    await writeProject(engine, 'STYLE-A')
+    await engine.compile()
+    await engine.clearCache()
+    await engine.waitForPreamblePersist()
+    expect(await store.keys()).toEqual([])
+  })
+
   it('isolates durable preambles by normalized explicit format source', async () => {
     const store = new MemoryBinaryStore()
     vi.stubGlobal('document', { baseURI: 'https://formats.test/host/page.html' })
     const withFormat = (base: string) => ({ ...options(store), formatAssetBaseUrl: base })
     const first = new PreambleTestEngine(withFormat('https://formats.test/base/'))
     first.markReady()
-    first.installProtocol({
-      cmd: 'compile',
-      result: 'ok',
-      status: 0,
-      preambleRebuilt: true,
-      preambleFormat: Uint8Array.of(1, 2, 3).buffer,
-      preambleHash: 'worker-hash',
-      preambleInputFiles: ['/work/local.sty'],
-    })
+    first.installProtocol(rebuiltReply())
     await writeProject(first, 'STYLE-A')
     await first.compile()
     await first.waitForPreamblePersist()
@@ -192,15 +206,7 @@ describe('WasmTexPdftexEngine persistent preamble cache', () => {
     const store = new MemoryBinaryStore()
     const first = new PreambleTestEngine(options(store))
     first.markReady()
-    first.installProtocol({
-      cmd: 'compile',
-      result: 'ok',
-      status: 0,
-      preambleRebuilt: true,
-      preambleFormat: Uint8Array.of(1, 2, 3).buffer,
-      preambleHash: 'worker-hash',
-      preambleInputFiles: ['/work/local.sty', '/tex/article.cls'],
-    })
+    first.installProtocol(rebuiltReply(['/work/local.sty', '/tex/article.cls']))
     await writeProject(first, 'STYLE-A')
     await first.compile()
     await first.waitForPreamblePersist()

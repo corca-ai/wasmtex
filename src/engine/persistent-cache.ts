@@ -51,6 +51,14 @@ function promisify<T>(req: IDBRequest<T>): Promise<T> {
   })
 }
 
+function committed(transaction: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve()
+    transaction.onabort = () =>
+      reject(transaction.error ?? new DOMException('Storage transaction aborted', 'AbortError'))
+  })
+}
+
 /** IndexedDB-backed binary store. Browser-only; construct behind {@link isIndexedDbSupported}. */
 export class IndexedDbBinaryStore implements BinaryStore {
   private storeName = 'files'
@@ -76,7 +84,20 @@ export class IndexedDbBinaryStore implements BinaryStore {
         const db = req.result
         if (!db.objectStoreNames.contains(this.storeName)) db.createObjectStore(this.storeName)
       }
-      req.onsuccess = () => resolve(req.result)
+      req.onsuccess = () => {
+        const db = req.result
+        const forget = () => {
+          if (this.dbPromise === p) this.dbPromise = null
+        }
+        // Cooperate with deletion/upgrades in another connection. A closed
+        // database must not remain the memoized target of future transactions.
+        db.onversionchange = () => {
+          db.close()
+          forget()
+        }
+        db.onclose = forget
+        resolve(db)
+      }
       req.onerror = () => reject(req.error)
     })
     this.dbPromise = p
@@ -95,13 +116,16 @@ export class IndexedDbBinaryStore implements BinaryStore {
   }
   async set(key: string, value: ArrayBuffer): Promise<void> {
     const db = await this.open()
-    const store = db.transaction(this.storeName, 'readwrite').objectStore(this.storeName)
-    await promisify(store.put(value, key))
+    const transaction = db.transaction(this.storeName, 'readwrite')
+    transaction.objectStore(this.storeName).put(value, key)
+    // A successful request can still roll back if committing the transaction fails.
+    await committed(transaction)
   }
   async delete(key: string): Promise<void> {
     const db = await this.open()
-    const store = db.transaction(this.storeName, 'readwrite').objectStore(this.storeName)
-    await promisify(store.delete(key))
+    const transaction = db.transaction(this.storeName, 'readwrite')
+    transaction.objectStore(this.storeName).delete(key)
+    await committed(transaction)
   }
   async keys(): Promise<string[]> {
     const db = await this.open()

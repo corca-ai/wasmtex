@@ -32,10 +32,34 @@ describe('detectEngine', () => {
     expect(r.forced).toBe(true)
   })
 
+  it('does not interpret a literal escaped percent as a magic comment', () => {
+    const source = String.raw`\documentclass{article}\usepackage{luacode}
+\begin{document}\% !TEX program = xelatex\end{document}`
+    expect(detectEngine(source)).toMatchObject({ engine: 'lualatex', forced: false })
+  })
+
+  it('recognizes an inline magic comment after paired backslashes', () => {
+    const source = String.raw`\newcommand\row{Text\\% !TEX program = xelatex
+}`
+    expect(detectEngine(source)).toMatchObject({ engine: 'xelatex', forced: true })
+  })
+
   it('detects fontspec → xelatex', () => {
     const r = detectEngine('\\documentclass{article}\n\\usepackage{fontspec}\n\\begin{document}')
     expect(r.engine).toBe('xelatex')
     expect(r.reason).toMatch(/fontspec/)
+  })
+
+  it('does not end the preamble at a commented document marker', () => {
+    const source = [
+      '\\documentclass{article}',
+      '% Example: \\begin{document}',
+      '\\usepackage{fontspec}',
+      '\\begin{document}',
+      'Hello',
+      '\\end{document}',
+    ].join('\n')
+    expect(detectEngine(source).engine).toBe('xelatex')
   })
 
   it('detects unicode-math → xelatex', () => {
@@ -108,6 +132,14 @@ describe('detectEngine', () => {
       '\\documentclass{article}\\begin{document}\nfontspec \\setmainfont here\n\\end{document}',
     )
     expect(r.engine).toBe('pdflatex')
+  })
+
+  it.each([
+    '\\begin {document}',
+    '\\begin% split command\n{document}',
+  ])('ignores literal body commands after the valid boundary %s', (begin) => {
+    const source = `\\documentclass{article}\n${begin}\n\\verb|\\directlua|\\end{document}`
+    expect(detectEngine(source).engine).toBe('pdflatex')
   })
 })
 

@@ -42,10 +42,34 @@ describe('parseBibFile', () => {
     expect(e!.title).toContain('Study')
   })
 
+  it('preserves literal quotes protected by braces in a quoted field', () => {
+    const [entry] = parse('@misc{a, title = "A {"quoted"} title", year={2026}}')
+    expect(entry?.title).toBe('A "quoted" title')
+    expect(entry?.year).toBe('2026')
+  })
+
+  it('keeps nested protected quotes separate from later fields and entries', () => {
+    const titles = Array.from({ length: 32 }, (_, i) => {
+      const depth = (i % 8) + 1
+      return `Title ${i} ${'{'.repeat(depth)}"inner ${i}"${'}'.repeat(depth)} end`
+    })
+    const source = titles
+      .map((title, i) => `@misc{k${i},title="${title}",year="${2000 + i}"}`)
+      .join('\n')
+    expect(parse(source).map(({ key, title, year }) => ({ key, title, year }))).toEqual(
+      titles.map((title, i) => ({
+        key: `k${i}`,
+        title: title.replace(/[{}]/g, ''),
+        year: String(2000 + i),
+      })),
+    )
+  })
+
   it('closes a quoted value at the real " even with an unbalanced inner {', () => {
     // A stray `{` inside a quote value used to push depth>0, so the closing `"` (which
     // only matched at depth 0) was ignored and the scanner ran on, swallowing the
-    // following fields and the next entry. The quote must close regardless of brace depth.
+    // following fields and the next entry. If no balanced terminator exists, recover
+    // at the first unescaped quote so incomplete editor input remains useful.
     const entries = parse('@article{k, title = "A {brace", year = "2020"}\n@book{b, title={ok}}')
     expect(entries).toHaveLength(2)
     expect(entries[0]!.key).toBe('k')
@@ -101,6 +125,16 @@ describe('parseBibFile', () => {
       '@comment{ignore me}\n@preamble{"\\newcommand{x}"}\n@book{real, title={R}}',
     )
     expect(entries.map((e) => e.key)).toEqual(['real'])
+  })
+
+  it.each([
+    '@comment{An unmatched ( is ordinary comment text}',
+    '@preamble{"(This is valid literal text"}',
+  ])('keeps bibliography entries after %s', (prefix) => {
+    const entries = parse(`${prefix}\n@misc{a,title={A visible reference},year={2026}}`)
+    expect(entries.map(({ key, title, year }) => ({ key, title, year }))).toEqual([
+      { key: 'a', title: 'A visible reference', year: '2026' },
+    ])
   })
 
   it('supports parenthesis-delimited entries', () => {

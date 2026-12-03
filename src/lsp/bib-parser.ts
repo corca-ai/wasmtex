@@ -13,7 +13,7 @@ export interface BibFileReader {
 export function rebuildBibIndex(fs: BibFileReader, index: ProjectIndex): void {
   const files = new Map<string, ParsedBibFile>()
   for (const path of fs.listFiles()) {
-    if (!path.endsWith('.bib')) continue
+    if (!/\.bib$/i.test(path)) continue
     const content = fs.readFile(path)
     if (typeof content === 'string') files.set(path, parseBibFileData(content, path))
   }
@@ -56,11 +56,31 @@ const isWs = (ch: string): boolean =>
 const isNameChar = (ch: string): boolean =>
   isLetter(ch) || (ch >= '0' && ch <= '9') || ch === '_' || ch === '-' || ch === ':' || ch === '.'
 
+/** Nearest following unescaped quote at the same brace depth, in one linear scan. */
+function quotedValueEnds(source: string): Map<number, number> {
+  const ends = new Map<number, number>()
+  const previous = new Map<number, number>()
+  let depth = 0
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i]
+    if (ch === '\\') i++
+    else if (ch === '{') depth++
+    else if (ch === '}') depth--
+    else if (ch === '"') {
+      const before = previous.get(depth)
+      if (before !== undefined) ends.set(before, i)
+      previous.set(depth, i)
+    }
+  }
+  return ends
+}
+
 class BibScanner {
   private pos = 0
   private strings = new Map<string, string>()
   private stringDefinitions: RawString[] = []
   private entries: RawEntry[] = []
+  private quoteEnds: Map<number, number> | null = null
 
   constructor(private src: string) {}
 
@@ -101,12 +121,15 @@ class BibScanner {
     const close = open === '{' ? '}' : ')'
     this.pos++ // consume opener
 
-    if (type === 'string') this.readString()
-    else if (type === 'preamble' || type === 'comment') this.skipBalanced()
+    if (type === 'string') this.readString(close)
+    else if (type === 'preamble') {
+      this.readValue()
+      this.skipBalanced(close)
+    } else if (type === 'comment') this.skipBalanced(close)
     else this.readEntry(type, close)
   }
 
-  private readString(): void {
+  private readString(close: string): void {
     this.skipWs()
     const nameOffset = this.pos
     const name = this.readName().toLowerCase()
@@ -117,7 +140,7 @@ class BibScanner {
       this.strings.set(name, value)
       if (name) this.stringDefinitions.push({ name, value, nameOffset })
     }
-    this.skipBalanced()
+    this.skipBalanced(close)
   }
 
   private readEntry(type: string, close: string): void {
@@ -166,6 +189,19 @@ class BibScanner {
     return parts.join('')
   }
 
+  private finishDelimited(start: number, protectedQuote: boolean): string {
+    if (protectedQuote) {
+      // Only ambiguous protected quotes need the whole-file index. Ordinary
+      // values stay on the local scan; malformed values recover at this quote.
+      this.quoteEnds ??= quotedValueEnds(this.src)
+      const end = this.quoteEnds.get(start - 1)
+      if (end !== undefined) this.pos = end
+    }
+    const value = this.src.slice(start, this.pos)
+    if (this.pos < this.src.length) this.pos++ // consume the closer
+    return value
+  }
+
   /** Read a `{…}`- or `"…"`-delimited value (pos at the opener). A backslash escapes the
    *  next char — so a literal `\{`/`\}` or a `\"` umlaut accent doesn't shift brace depth or
    *  close the value. Inner braces nest in both forms; a quote closes only at brace depth 0. */
@@ -181,16 +217,11 @@ class BibScanner {
         continue
       }
       if (ch === '{') depth++
-      else if (ch === '}' && depth > 0) depth--
-      // A `}`-delimited value closes only at depth 0; a `"`-delimited value has no
-      // structural need for brace balance, so an unbalanced inner `{` must not prevent its
-      // closing `"` from terminating it (else it swallows the following fields/entries).
+      else if (ch === '}') depth--
       if (ch === closer && (closer === '"' || depth === 0)) break
       this.pos++
     }
-    const value = this.src.slice(innerStart, this.pos)
-    if (this.pos < this.src.length) this.pos++ // consume the closer
-    return value
+    return this.finishDelimited(innerStart, closer === '"' && depth > 0)
   }
 
   /** A bare token: a `@string` macro reference (expanded) or a literal number. */
@@ -206,12 +237,13 @@ class BibScanner {
   }
 
   /** Skip to the end of the current entry group (opener already consumed). */
-  private skipBalanced(): void {
+  private skipBalanced(close: string): void {
+    const open = close === '}' ? '{' : '('
     let depth = 1
     while (this.pos < this.src.length && depth > 0) {
       const ch = this.src[this.pos]!
-      if (ch === '{' || ch === '(') depth++
-      else if (ch === '}' || ch === ')') depth--
+      if (ch === open) depth++
+      else if (ch === close) depth--
       this.pos++
     }
   }

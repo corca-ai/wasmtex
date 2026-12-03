@@ -32,7 +32,64 @@ tests additionally cover generated edits, collisions, input removal, cloned
 proofs and delayed completion. The browser regression demonstrates the old SDK
 retaining `Aa` in a preview after an edit to the colliding string `BB`.
 
+## Comment scanning
+
+[`TexComments.lean`](../verification/checkpoints/TexComments.lean) defines comment
+and backslash-parity states over UTF-16 code units. It proves that a single forward
+scan with an output accumulator emits the same sequence as the declarative
+keep/drop reference for every input. The proof gate checks 7,381 generated cases
+against the built TypeScript implementation, including CR/LF, Unicode line
+separators and surrogate code units. The state-machine theorem does not verify
+the JavaScript engine or the implementation's cursor/chunk operations.
+
+The implementation preserves the no-percent fast path and scans comment runs
+without a backtracking regular expression. Package declarations read balanced
+arguments directly; after malformed input, one shared group-end index prevents
+repeated suffix scans. BCF tag attribute scans stop at either angle bracket.
+These parser bounds are established by their scan structure and measured input
+growth, not by the comment-state theorem.
+
+## Bibliography escaping
+
+[`BblEscape.lean`](../verification/checkpoints/BblEscape.lean) compares a reference
+that retains a complete backslash run with a forward emitter that preserves source
+units and inserts a backslash only at an unescaped special. Their outputs agree for
+every UTF-16 input in both field and identifier contexts. The identifier context
+preserves literal ampersands. A separate theorem bounds backward parity probes
+by the input length, counting each preceding backslash and one terminating
+boundary/non-backslash check per special. Distinct special positions cannot
+inspect the same preceding run.
+
+The gate compares 9,362 generated cases against the built SDK's public BBL
+generator, covering special characters, backslash parity, Unicode line separators
+and surrogate units. The model covers the escaping stage after brace sanitization;
+it does not verify that sanitization, the JavaScript regular-expression engine,
+string allocation, or biblatex semantics. The work bound counts parity probes,
+not every primitive JavaScript operation or wall-clock time.
+
 ## Lifecycle model
+
+[`PreambleCache.tla`](../verification/checkpoints/PreambleCache.tla) checks one
+cache instance with a save/load, asynchronous dependency preparation and a later
+clear. Serial admission prevents an earlier write or recency update from restoring
+cleared data; a generation fence rejects preparation that finishes after clear.
+Both legacy configurations must violate `ClearIsFinal`. Fairness assumes storage
+operations finish. The [cache ordering tests](../src/engine/preamble-cache-lifecycle.test.ts)
+and [engine hashing regression](../src/engine/wasmtex-engine.test.ts) exercise these
+boundaries with real cache code. The model does not prove IndexedDB transactions,
+cross-instance coordination or durability after browser/process termination.
+
+[`WorkerStartup.tla`](../verification/checkpoints/WorkerStartup.tla) separates
+worker readiness, asset preparation and final startup completion across two
+initializations. It checks that retired or failed workers leave no active asset
+read and that an invalidated initialization cannot report success. Legacy
+configurations must expose dynamic signal ownership, failure after readiness and
+unguarded completion. Fair progress assumes reads complete or honor cancellation;
+this bounded model does not prove browser networking or worker termination.
+The [startup tests](../src/engine/worker-startup-lifecycle.test.ts) drive the real
+SDK protocol boundary with controlled worker and download events. Annual native
+[restart tests](../src/engine/unicode-startup.smoke.test.ts) separately qualify
+format installation in replacement XeTeX and LuaTeX workers.
 
 [`CheckpointLifecycle.tla`](../verification/checkpoints/CheckpointLifecycle.tla)
 models capture, selection, edit, reset, eviction and delayed resume completion.
@@ -94,6 +151,19 @@ Another probe drops the viewer after destruction while its host stays mounted;
 removing the owned page container releases the delegated listener that would
 otherwise retain it. Garbage collection is browser evidence, outside the model.
 
+[`ViewerLoadLifecycle.tla`](../verification/checkpoints/ViewerLoadLifecycle.tla)
+adds loading-task ownership and failures before adoption. Its two-request model
+checks 66 reachable states, including destruction and a separate continuation
+between first-page loading and adoption. Failed requests must release their own
+tasks while the previously displayed document remains available. The legacy
+failure configuration must reproduce an orphaned task; an unguarded-adoption
+configuration checks that removing the caller's final generation check is caught.
+Weak fairness assumes pending stages eventually complete or fail, and cleanup is
+assumed to succeed. This is not a proof of PDF.js parsing or worker termination.
+The [failure regression](../e2e/viewer-failed-load.spec.ts) uses real PDF.js workers
+with invalid PDF bytes and a valid catalog containing an invalid first-page
+reference, checks repeated cleanup, and renders a valid PDF again afterward.
+
 ## Other source-state decisions
 
 Preamble reuse now compares exact preamble text. Format checkpoints serialize
@@ -107,12 +177,17 @@ not a proof of cryptographic injectivity or serialized format validity.
 
 [`RerunConvergence.tla`](../verification/checkpoints/RerunConvergence.tla) follows
 the branches of `RerunController.decide`: convergence, the rerun limit, repeated
-state, and a changed auxiliary file. Three states (two with a legacy collision)
-and a limit of three reruns bound the model. TLC checks that a no-progress stop
-requires equal supplied states and that a run terminates under weak fairness of
-decision calls. The legacy configuration must produce a counterexample. This
-does not prove that a supplied semantic trace describes all TeX state, nor that
-the engine itself terminates or reaches mathematically settled references.
+state, and a changed auxiliary file. Three trace values (two with a legacy
+collision), two auxiliary states, incomplete evidence and a limit of three
+reruns bound the model. TLC checks that a no-progress stop requires equal
+supplied states and that a run terminates under weak fairness of decision calls.
+Both legacy hashing and omitted auxiliary evidence must produce counterexamples.
+The compiler includes the bounded auxiliary graph and requested outline state;
+an incomplete graph cannot establish no progress. Clean passes avoid this
+additional graph walk. Native bibliography/reference tests reproduce the old
+premature stop and require the first compile to settle. This does not prove
+that observed files describe every package's state, nor that the engine itself
+terminates or reaches mathematically settled references.
 
 The annual [`state-source-evidence`](../e2e/state-source-evidence.spec.ts) browser
 test uses the built SDK and real engines. It checks preamble edits, persistent

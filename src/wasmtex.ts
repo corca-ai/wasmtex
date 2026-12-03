@@ -838,6 +838,7 @@ export class WasmTex {
   // ------------------------------------------------------------------
 
   async init(): Promise<void> {
+    if (this.disposed) return
     this.setStatus('loading')
 
     try {

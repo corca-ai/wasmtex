@@ -184,6 +184,32 @@ describe('VirtualFS', () => {
     expect(a).toHaveBeenCalledTimes(1)
   })
 
+  it('repeated disposal leaves another registration of the same callback subscribed', () => {
+    const fs = new VirtualFS({ empty: true })
+    const listener = vi.fn()
+    const unsubscribe = fs.onChange(listener)
+    fs.onChange(listener)
+
+    unsubscribe()
+    unsubscribe()
+    fs.writeFile('main.tex', 'changed')
+
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
+
+  it('skips an identical callback registration removed during notification', () => {
+    const fs = new VirtualFS({ empty: true })
+    let unsubscribeSecond = () => {}
+    const listener = vi.fn(() => unsubscribeSecond())
+    fs.onChange(listener)
+    unsubscribeSecond = fs.onChange(listener)
+
+    fs.writeFile('main.tex', 'changed')
+    expect(listener).toHaveBeenCalledTimes(1)
+    fs.writeFile('main.tex', 'changed again')
+    expect(listener).toHaveBeenCalledTimes(2)
+  })
+
   it('getFile returns VirtualFile or undefined', () => {
     const fs = new VirtualFS()
     const file = fs.getFile('main.tex')

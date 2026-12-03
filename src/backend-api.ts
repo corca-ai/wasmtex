@@ -31,6 +31,8 @@ export {
   detectBiblatexSort,
   detectBibliographyMode,
   generateBiblatexBbl,
+  isBiberAuxiliary,
+  latexPackageOptions,
   parseBcfCitedKeys,
   runRemoteBibliography,
   selectBiblatexBackend,

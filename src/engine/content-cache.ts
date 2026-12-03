@@ -54,21 +54,20 @@ export interface WithCacheOptions<Req> {
  *  whose value is `undefined` are omitted — matching `JSON.stringify` (the actual POSTed
  *  body), so `{a}` and `{a, b: undefined}` are the same work and hit the same cache. */
 function stableStringify(value: unknown): string {
-  if (value === undefined) return 'undefined'
+  // Normalize with the same serializer as the remote request. In particular,
+  // Dates and custom toJSON methods must not collapse to their enumerable fields.
+  const json = JSON.stringify(value)
+  return json === undefined ? 'undefined' : stringifyJson(JSON.parse(json))
+}
+
+/** Sort an already normalized JSON value; native serialization owns its semantics. */
+function stringifyJson(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null'
-  // `JSON.stringify` serializes `undefined` array elements AND holes (sparse gaps) as
-  // `null`, so the cache key must too — else two byte-identical POST bodies get different
-  // keys. `Array.prototype.map` skips holes, so walk by index and treat a hole (`!(k in
-  // value)`) and an explicit `undefined` identically as `null`.
-  if (Array.isArray(value))
-    return `[${Array.from({ length: value.length }, (_, k) =>
-      k in value && value[k] !== undefined ? stableStringify(value[k]) : 'null',
-    ).join(',')}]`
+  if (Array.isArray(value)) return `[${value.map(stringifyJson).join(',')}]`
   const obj = value as Record<string, unknown>
   const body = Object.keys(obj)
-    .filter((k) => obj[k] !== undefined)
     .sort()
-    .map((k) => `${JSON.stringify(k)}:${stableStringify(obj[k])}`)
+    .map((k) => `${JSON.stringify(k)}:${stringifyJson(obj[k])}`)
     .join(',')
   return `{${body}}`
 }
@@ -134,6 +133,7 @@ export function withCache<Req, Res extends string, Stage extends string>(
       const result = await backend.run(request, context)
       context?.signal?.throwIfAborted()
       await store.set(key, result)
+      context?.signal?.throwIfAborted()
       return result
     },
   }

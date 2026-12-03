@@ -9,21 +9,86 @@
  * subset, and a high-fidelity Biber backend can be slotted in later (see the
  * decision spike in `docs/bibliography.md`).
  */
+
+import { readBalancedGroup } from '../lsp/balanced-group'
+import { type GroupEndIndex, indexGroupEnds } from '../lsp/group-index'
 import type { BibEntry } from '../lsp/types'
 import { type BackendRegistry, BIBTEX_STAGE } from './backend-registry'
 import { stripTexComments } from './tex-comments'
 
 export type BibliographyMode = 'biblatex' | 'bibtex' | 'none'
 
+function skipSpace(source: string, start: number): number {
+  while (/\s/.test(source[start] ?? '')) start++
+  return start
+}
+
+function packageDeclaration(
+  source: string,
+  start: number,
+  pending: boolean,
+  endAt: (start: number) => number | undefined,
+) {
+  let cursor = skipSpace(source, start)
+  const optionStart = cursor
+  let optionEnd: number | undefined
+  if (source[cursor] === (pending ? '{' : '[')) {
+    optionEnd = endAt(cursor)
+    if (optionEnd === undefined) return null
+    cursor = skipSpace(source, optionEnd + 1)
+  } else if (pending) return null
+  if (source[cursor] !== '{') return null
+  const end = endAt(cursor)
+  if (end === undefined) return null
+  return {
+    options: optionEnd === undefined ? '' : source.slice(optionStart + 1, optionEnd),
+    names: source.slice(cursor + 1, end),
+    end: end + 1,
+  }
+}
+
+/** Read literal package options and preceding PassOptionsToPackage, preserving load order. */
+export function latexPackageOptions(source: string, packageName: string): string | null {
+  const code = stripTexComments(source)
+  let ends: GroupEndIndex | null = null
+  const endAt = (start: number) => {
+    if (ends) return ends.get(start)
+    const group = readBalancedGroup(code, start)
+    return group.closed ? group.contentEnd : undefined
+  }
+  const pending: string[] = []
+  const commands = /\\(usepackage|RequirePackage|PassOptionsToPackage)\b/g
+  for (let match = commands.exec(code); match; match = commands.exec(code)) {
+    const passesOptions = match[1] === 'PassOptionsToPackage'
+    const declaration = packageDeclaration(code, commands.lastIndex, passesOptions, endAt)
+    if (!declaration) {
+      // One malformed declaration can scan the suffix. Index recovery once so
+      // later partial commands never repeat that scan; valid declarations stay cheap.
+      ends ??= indexGroupEnds(code)
+      continue
+    }
+    commands.lastIndex = declaration.end
+    if (!declaration.names.split(',').some((name) => name.trim() === packageName)) continue
+    if (passesOptions) pending.push(declaration.options)
+    else return [...pending, declaration.options].join(',')
+  }
+  return null
+}
+
+/** Current biblatex/Biber aux protocol, excluding classic and biblatex/BibTeX jobs. */
+export function isBiberAuxiliary(aux: string): boolean {
+  return /(?:^|\n)\\abx@aux@/.test(aux) && !/\\bibdata\s*\{/.test(aux)
+}
+
 /** Detect which bibliography toolchain a LaTeX source needs. */
 export function detectBibliographyMode(source: string): BibliographyMode {
   // Strip comments so commented-out directives don't trigger detection.
   const code = stripTexComments(source)
-  if (/\\usepackage(?:\[[^\]]*\])?\{[^}]*\bbiblatex\b[^}]*\}/.test(code)) return 'biblatex'
+  if (latexPackageOptions(code, 'biblatex') !== null) return 'biblatex'
   if (
     /\\bibliography\b/.test(code) ||
     /\\bibliographystyle\b/.test(code) ||
-    /\\begin\{thebibliography\}/.test(code)
+    /\\begin\s*\{thebibliography\}/.test(code)
   ) {
     return 'bibtex'
   }
@@ -88,11 +153,15 @@ export async function runRemoteBibliography(
 
 /** Parse the `backend=...` option of `\usepackage[...]{biblatex}` (default `biber`). */
 export function detectBiblatexBackend(source: string): 'biber' | 'bibtex' {
-  // Strip comments first (mirroring detectBibliographyMode) so a commented-out directive
-  // isn't read ahead of the live \usepackage{biblatex}.
-  const code = stripTexComments(source)
-  const m = code.match(/\\usepackage\[([^\]]*)\]\{[^}]*\bbiblatex\b[^}]*\}/)
-  return m && /\bbackend\s*=\s*bibtex\b/.test(m[1]!) ? 'bibtex' : 'biber'
+  const options = latexPackageOptions(source, 'biblatex') ?? ''
+  const bibtex = options.split(',').some((option) => {
+    const equals = option.indexOf('=')
+    if (equals < 0 || option.slice(0, equals).trim() !== 'backend') return false
+    let value = option.slice(equals + 1).trim()
+    if (value.startsWith('{') && value.endsWith('}')) value = value.slice(1, -1).trim()
+    return value === 'bibtex'
+  })
+  return bibtex ? 'bibtex' : 'biber'
 }
 
 /** Map the biblatex `sorting=` option to the lite backend's supported schemes: `none` (cite
@@ -111,9 +180,36 @@ export function detectBiblatexSort(source: string): 'nty' | 'none' {
  * entry. Duplicate-key de-duplication is left to {@link generateBiblatexBbl}.
  */
 export function parseBcfCitedKeys(bcf: string): string[] {
-  return [...bcf.matchAll(/<bcf:citekey\b[^>]*>([^<]*)<\/bcf:citekey>/g)]
-    .map((m) => m[1]!.trim())
+  return [...bcf.matchAll(/<bcf:citekey\b[^<>]*>([^<]*)<\/bcf:citekey>/g)]
+    .map((m) => decodeXmlText(m[1]!).trim())
     .filter(Boolean)
+}
+
+const XML_ENTITIES = new Map([
+  ['amp', '&'],
+  ['lt', '<'],
+  ['gt', '>'],
+  ['quot', '"'],
+  ['apos', "'"],
+])
+
+/** BCF text/attributes are XML-escaped; decoded identifiers must match .bib keys. */
+function decodeXmlText(text: string): string {
+  return text.replace(
+    /&(?:#x([\da-fA-F]+)|#(\d+)|(amp|lt|gt|quot|apos));/g,
+    (
+      encoded: string,
+      hex: string | undefined,
+      decimal: string | undefined,
+      name: string | undefined,
+    ) => {
+      if (name) return XML_ENTITIES.get(name) ?? encoded
+      const value = Number.parseInt(hex ?? decimal!, hex ? 16 : 10)
+      return value > 0 && value <= 0x10ffff && !(value >= 0xd800 && value <= 0xdfff)
+        ? String.fromCodePoint(value)
+        : encoded
+    },
+  )
 }
 
 export interface BblInput {
@@ -122,6 +218,8 @@ export interface BblInput {
   citedKeys: string[]
   /** biblatex sorting scheme. `nty` = name/title/year; `none` = cite order. */
   sort?: 'nty' | 'none'
+  /** Emitted control file, when available, to identify the default refsection's data list. */
+  bcf?: string
 }
 
 /** A pluggable bibliography backend: turns cited entries into a `.bbl`. */
@@ -195,29 +293,52 @@ function dropUnbalancedBraces(value: string): string {
  *  user's `\&` is left intact but a `\\&` (escaped backslash + live `&`) IS escaped.
  *  Backslash commands / accents / math (`\LaTeX`, `\"o`, `$x^2$`) and balanced
  *  brace-delimited commands are preserved (biblatex-lite is a documented subset). */
-function safe(value: string): string {
-  return dropUnbalancedBraces(value).replace(/(\\*)([&%#])/g, (_m, bs: string, sp: string) =>
-    bs.length % 2 === 0 ? `${bs}\\${sp}` : `${bs}${sp}`,
-  )
+function safe(value: string, context: 'field' | 'key' = 'field'): string {
+  const balanced = dropUnbalancedBraces(value)
+  return balanced.replace(/[&%#]/g, (special: string, offset: number) => {
+    // Entry/data-list identifiers are stored, not typeset. Escaping their '&'
+    // changes the key and can break biblatex's later csname construction.
+    if (context === 'key' && special === '&') return special
+    // Inspect each preceding backslash run only once. A greedy run in the
+    // search pattern repeatedly rescanned long runs without a following special.
+    return isEscaped(balanced, offset) ? special : `\\${special}`
+  })
 }
 
 function nameField(raw: string): string {
   const names = parseNames(raw)
   const blocks = names
-    .map((n) => `    {{family={${safe(n.family)}},given={${safe(n.given)}}}}%`)
+    .map((n) => `    {{}{family={${safe(n.family)}},given={${safe(n.given)}},}}%`)
     .join('\n')
   return `  \\name{author}{${names.length}}{}{%\n${blocks}\n  }`
 }
 
 function entryBlock(entry: BibEntry): string {
-  const lines = [`\\entry{${safe(entry.key)}}{${safe(entry.type)}}{}{}`]
-  if (entry.author) lines.push(nameField(entry.author))
+  const lines = [`\\entry{${safe(entry.key, 'key')}}{${safe(entry.type)}}{}{}`]
+  if (entry.author) lines.push(nameField(entry.author), '  \\field{labelnamesource}{author}')
+  if (entry.title) lines.push('  \\field{labeltitlesource}{title}')
+  if (entry.year) lines.push('  \\field{labeldatesource}{year}')
   for (const field of ['title', 'year', 'journal'] as const) {
     const value = entry[field]
-    if (value) lines.push(`  \\field{${field}}{${safe(value)}}`)
+    if (value)
+      lines.push(`  \\field{${field === 'journal' ? 'journaltitle' : field}}{${safe(value)}}`)
   }
   lines.push('\\endentry')
   return lines.join('\n')
+}
+
+/** Keep the engine's data-list identity even when a style's sort falls back to nty. */
+function defaultDataList(input: BblInput): { name: string; sort: 'nty' | 'none' } {
+  for (const match of (input.bcf ?? '').matchAll(/<bcf:datalist\b([^<>]*)>/g)) {
+    const attributes = match[1]!
+    if (!/\bsection="0"/.test(attributes) || !/\btype="entry"/.test(attributes)) continue
+    const name = attributes.match(/\bname="([^"]+)"/)?.[1]
+    if (!name) continue
+    const sort = /\bsortingtemplatename="none"/.test(attributes) ? 'none' : 'nty'
+    return { name: decodeXmlText(name), sort }
+  }
+  const sort = input.sort ?? 'nty'
+  return { name: `${sort}/global//global/global/global`, sort }
 }
 
 /**
@@ -226,6 +347,7 @@ function entryBlock(entry: BibEntry): string {
  * fields). Documented subset — full biblatex fidelity is the Biber backend's job.
  */
 export function generateBiblatexBbl(input: BblInput): string {
+  const datalist = defaultDataList(input)
   const byKey = new Map(input.entries.map((e) => [e.key, e]))
   // De-duplicate cited keys (a key cited twice must appear once) preserving
   // first-cite order; a repeated `\entry` makes biblatex reject the .bbl.
@@ -235,22 +357,23 @@ export function generateBiblatexBbl(input: BblInput): string {
   // Code-point comparator, NOT localeCompare: the .bbl is a content-addressed artifact
   // reused across hosts, and locale-dependent collation of accented chars would make its
   // byte order host-dependent, breaking cross-host parity.
-  if (input.sort !== 'none')
+  if (datalist.sort !== 'none')
     cited.sort((a, b) => {
       const ka = sortKey(a)
       const kb = sortKey(b)
       return ka < kb ? -1 : ka > kb ? 1 : 0
     })
 
-  const datalist =
-    input.sort === 'none' ? 'none/global//global/global' : 'nty/global//global/global'
   const body = cited.map(entryBlock).join('\n')
   return [
-    '\\begin{refsection}',
-    `\\datalist[entry]{${datalist}}`,
+    '% $ biblatex auxiliary file $',
+    '% $ biblatex bbl format version 3.3 $',
+    '\\refsection{0}',
+    `\\datalist[entry]{${safe(datalist.name, 'key')}}`,
     body,
     '\\enddatalist',
-    '\\end{refsection}',
+    '\\endrefsection',
+    '\\endinput',
     '',
   ].join('\n')
 }

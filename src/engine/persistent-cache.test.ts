@@ -388,8 +388,12 @@ class FakeIndexedDB {
 
   private makeDb() {
     const data = this.data
+    let transaction: { oncomplete?: () => void; objectStore: () => unknown }
     const fireSuccess = (req: Record<string, unknown>) =>
-      queueMicrotask(() => (req.onsuccess as (() => void) | null)?.())
+      queueMicrotask(() => {
+        ;(req.onsuccess as (() => void) | null)?.()
+        transaction.oncomplete?.()
+      })
     const objectStore = {
       get(key: string) {
         const req: Record<string, unknown> = {
@@ -410,7 +414,10 @@ class FakeIndexedDB {
     return {
       objectStoreNames: { contains: () => true },
       createObjectStore: () => objectStore,
-      transaction: () => ({ objectStore: () => objectStore }),
+      transaction: () => {
+        transaction = { objectStore: () => objectStore }
+        return transaction
+      },
     }
   }
 }

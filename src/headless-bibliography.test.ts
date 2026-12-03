@@ -63,8 +63,88 @@ function bibtexCompiler(engine: AuxEngine, files: Record<string, string>, versio
 
 const bibtexLines = (aux: string) =>
   aux.match(/\\(?:citation|bibdata|bibstyle)\{[^}]*\}/g)?.join(' ')
+const biberAux = '\\relax\n\\abx@aux@refcontext{nty/global}\n\\abx@aux@cite{0}{knuth}'
 
 describe('WasmTexCompiler bibliography stage', () => {
+  it('runs Biber loaded by a class and forwards upper-case bibliography paths', async () => {
+    const engine = new AuxEngine({
+      'main.aux': biberAux,
+      'main.bcf': '<bcf:citekey>knuth</bcf:citekey>',
+    })
+    const biber = vi.fn(async () => 'class bibliography')
+    const backends = new BackendRegistry()
+    backends.register(BIBER_STAGE, {
+      id: 'local',
+      stage: BIBER_STAGE,
+      location: 'client',
+      run: biber,
+    })
+    const files = {
+      'main.tex':
+        '\\documentclass{custom}\\begin{document}\\cite{knuth}\\printbibliography\\end{document}',
+      'custom.cls': '\\LoadClass{article}\\RequirePackage{biblatex}\\addbibresource{REFS.BIB}',
+      'REFS.BIB': '@book{knuth,title={TAOCP}}',
+    }
+    const compiler = install(new WasmTexCompiler({ backends, files }), engine)
+    try {
+      await compiler.compile()
+      expect(biber).toHaveBeenCalledWith(
+        { bcf: engine.files['main.bcf'], bibFiles: { 'REFS.BIB': files['REFS.BIB'] } },
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      )
+      expect(compiler.getFile('main.bbl')).toBe('class bibliography')
+    } finally {
+      compiler.dispose()
+    }
+  })
+
+  it('follows the current BibTeX aux when a package selects backend=bibtex and a stale BCF remains', async () => {
+    const engine = new AuxEngine({
+      'main.aux': '\\citation{knuth}\n\\bibstyle{plain}\n\\bibdata{refs}',
+      'main.bcf': '<bcf:citekey>old</bcf:citekey>',
+    })
+    const { compiler, bibliography } = bibtexCompiler(engine, {
+      'main.tex':
+        '\\documentclass{article}\\usepackage{local}\\usepackage{biblatex}\\begin{document}\\cite{knuth}\\printbibliography\\end{document}',
+      'local.sty': '\\PassOptionsToPackage{backend=bibtex}{biblatex}',
+      'refs.bib': '@book{knuth,title={TAOCP}}',
+    })
+    try {
+      await compiler.compile()
+      expect(bibliography).toHaveBeenCalledOnce()
+      expect(compiler.getFile('main.bbl')).toContain('\\citation{knuth}')
+    } finally {
+      compiler.dispose()
+    }
+  })
+
+  it('indexes labels from project packages and updates upper-case bibliography files', () => {
+    const compiler = new WasmTexCompiler({
+      files: {
+        'main.tex': '\\documentclass{article}',
+        'local.STY': '\\label{package-label}',
+        'REFS.BIB': '@book{before,title={Before}}',
+      },
+    })
+    try {
+      expect(
+        compiler
+          .getProjectIndex()
+          .getAllLabels()
+          .map(({ name }) => name),
+      ).toContain('package-label')
+      compiler.setFile('REFS.BIB', '@book{after,title={After}}')
+      expect(
+        compiler
+          .getProjectIndex()
+          .getBibEntries()
+          .map(({ key }) => key),
+      ).toEqual(['after'])
+    } finally {
+      compiler.dispose()
+    }
+  })
+
   it('follows the aux files of included chapters, where their citations live', async () => {
     const engine = new AuxEngine({
       'main.aux': String.raw`\relax
@@ -144,7 +224,10 @@ describe('WasmTexCompiler bibliography stage', () => {
   })
 
   it('does not rerun Biber while the control file and databases are unchanged', async () => {
-    const engine = new AuxEngine({ 'main.bcf': '<bcf:citekey>knuth</bcf:citekey>' })
+    const engine = new AuxEngine({
+      'main.aux': biberAux,
+      'main.bcf': '<bcf:citekey>knuth</bcf:citekey>',
+    })
     const biber = vi.fn(async ({ bcf }: { bcf: string }) => `biber bbl for ${bcf}`)
     const backends = new BackendRegistry()
     backends.register(BIBER_STAGE, {
@@ -296,11 +379,17 @@ describe('WasmTexCompiler bibliography stage', () => {
     expect(engine.compileCount).toBe(3)
   })
 
-  it('leaves a Biber document to Biber even when stale aux files still cite', async () => {
-    const engine = new AuxEngine({
-      'main.bcf': '<bcf:citekey>knuth</bcf:citekey>',
-      'main.aux': '\\citation{knuth}\n\\bibdata{main-blx,refs}',
-    })
+  it('uses the fresh Biber aux when the previous job cited through BibTeX', async () => {
+    const engine = new AuxEngine(
+      {
+        'main.bcf': '<bcf:citekey>knuth</bcf:citekey>',
+        'main.aux': '\\citation{knuth}\n\\bibdata{main-blx,refs}',
+      },
+      (files) => {
+        // A successful TeX pass writes its current protocol before SDK routing.
+        files['main.aux'] = biberAux
+      },
+    )
     const biber = vi.fn(async () => 'biber bbl')
     const bibtex = vi.fn(async () => 'bibtex bbl')
     const backends = new BackendRegistry()

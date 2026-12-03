@@ -131,6 +131,7 @@ export declare abstract class BaseTexFmtEngine implements CompileEngine {
     protected readonly resolverProfile: CompletionSnapshotProfile;
     onAssetDownload?: (event: AssetDownloadEvent) => void;
     protected downloadAbort: AbortController;
+    private initTask;
     protected downloads: AssetDownloadSession;
     onProgress?: (progress: number) => void;
     onFileDownload?: (filename: string) => void;
@@ -148,7 +149,8 @@ export declare abstract class BaseTexFmtEngine implements CompileEngine {
      *  prebuilt format and warmup assets; then inject the warmup set once the
      *  worker is ready. A populated durable cache (a prior session) is preferred
      *  over a CDN prefetch, so return visits do ~zero network. */
-    protected initTex(): Promise<TexFmtWarmSet[]>;
+    protected initTex(): Promise<void>;
+    private prepareTexStartup;
     /** Count a file fetched by an auxiliary worker (e.g. xetex's dvipdfmx) toward the
      *  auto-persist watermark, so a compile whose only new fetches came from that worker still
      *  persists instead of being skipped by maybePersist's "nothing new" guard. */
@@ -157,10 +159,8 @@ export declare abstract class BaseTexFmtEngine implements CompileEngine {
      *  primary {@link tex} worker. Base: none. XeLaTeX overrides this with its dvipdfmx worker,
      *  which fetches and embeds fonts the primary XeTeX worker never caches. */
     protected extraCacheDrivers(): CompileWorkerDriver[];
-    /** Rehydrate an auxiliary worker from the durable/warmup set resolved at init. Call only
-     *  AFTER that worker's own init() so its preload queue is live — preloads are fire-and-forget
-     *  and a not-yet-ready worker silently drops them. */
-    protected rehydrateExtraDriver(driver: CompileWorkerDriver, warmSets: TexFmtWarmSet[]): void;
+    /** Retire every worker and its startup; a new worker needs its own format injection. */
+    protected terminateTex(): void;
     /** Load the durable cache (if enabled) from a prior session. The durable set is
      *  already on disk, so don't re-persist until new files are fetched. */
     private loadDurable;

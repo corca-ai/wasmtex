@@ -5,11 +5,87 @@ All notable changes to WasmTex are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-WasmTex is pre-1.0 and distributed via `github:corca-ai/wasmtex#main` (there is no npm
-release yet). While the API is stabilizing, minor versions may include breaking changes;
+WasmTex is pre-1.0 and distributed as versioned GitHub release archives or via
+`github:corca-ai/wasmtex#main` (there is no npm release yet). While the API is stabilizing, minor versions may include breaking changes;
 breaking changes are called out under **Changed** with a ⚠️ marker.
 
 ## [Unreleased]
+
+## [0.1.5] - 2026-12-03
+
+### Fixed
+
+- Ignore commented document markers, escaped magic-comment percent signs and
+  body commands after whitespace-separated document markers during engine selection.
+- Keep duplicate file-change subscriptions independently owned and safely disposable.
+- Release failed PDF loading tasks while preserving the previous preview and recovery.
+- Key backend caches by the request's JSON representation and honor cancellation
+  during asynchronous cache writes.
+- Settle terminated worker startups, ignore retired-worker events, wait for shared
+  auxiliary initialization, and prevent disposed editors from starting new workers.
+- Preserve brace-protected quotes in bibliography values and entries after
+  comments or preambles containing unmatched parentheses.
+- Stop oversized speculative dependency streams at the per-file limit instead
+  of buffering the entire rejected response.
+- Cancel startup downloads when any owning worker fails, keep cancellation bound
+  to its initialization, and reject completed warmup after termination.
+- Reinstall retained XeLaTeX/LuaLaTeX formats after worker restart, and share
+  concurrent Unicode initialization through auxiliary-worker readiness.
+- Route bibliography stages from current auxiliary output, including class- and
+  package-loaded biblatex; ignore stale BCF files after selecting BibTeX.
+- Emit valid biblatex-lite BBL headers, reference sections, data-list identities,
+  name groups and author-year label fields that both annual engines can consume.
+- Recognize spaced package declarations, `RequirePackage` and preceding package
+  options, without confusing longer package names with `biblatex`.
+- Index project package/class sources and upper-case bibliography extensions;
+  keep macro parameterized includes out of literal missing-file diagnostics and
+  preserve section context after active-tilde definitions.
+
+- Serialize preamble-cache loads, saves and clears; invalidate pending dependency
+  hashing so earlier work cannot restore cleared formats or metadata.
+- Close IndexedDB connections on version changes and reopen after closure, allowing
+  database deletion and subsequent cache use without a stale connection.
+- Report durable writes and deletes only after transaction commit, and reject
+  transactions that roll back after their individual request succeeds.
+- Include the auxiliary-file graph in rerun progress evidence so unchanged
+  command traces cannot stop bibliography/reference settlement prematurely.
+  Incomplete evidence retains the bounded rerun limit.
+
+- Decode XML-escaped BCF citation keys and preserve literal ampersands in BBL
+  entry identifiers while escaping displayed field text.
+- Avoid repeated suffix scans for malformed package declarations, backend-option
+  whitespace, unfinished BCF tags and bibliography backslash runs; retain
+  balanced passed package options.
+
+### Added
+
+- Export literal package-option and Biber auxiliary-protocol readers for hosts.
+
+### Changed
+
+- Scan comments in one forward pass, with Lean-checked reference equivalence and
+  a UTF-16 implementation corpus.
+- Check failed PDF load ownership and the final adoption boundary with bounded
+  TLA+ models and real PDF.js failure/recovery regressions.
+
+## [0.1.4] - 2026-12-03
+
+### Fixed
+
+- Retire stale figure/export workers across workspace transitions, synchronize
+  explicit binary writes and preserve asynchronous export input ownership.
+- Release obsolete compiler/editor constructor buffers and preserve binary
+  assets in editor project exports.
+- Preserve PDF load, repaint and delayed text-index ownership; release viewer
+  callbacks, navigation data, DOM and late canvas work after destruction.
+
+### Changed
+
+- Use a read-only SIMD page search with an exact scalar fallback for pdfTeX
+  checkpoint scans, preserving native WASM, formats and capacity limits.
+- Bound recycled PDF.js canvases to two canvases and 16 MiB of pixel storage.
+- Qualify scoped memory predicates with Lean 4, lifecycle admission with bounded
+  TLA+ models, and output/retention with native and browser regressions.
 
 ## [0.1.3] - 2026-12-02
 
@@ -416,6 +492,10 @@ real-time PDF preview.
 - Licensing & compliance tooling: per-version license manifests, SBOM generation,
   corresponding-source archives, and release-notice gates.
 
-[Unreleased]: https://github.com/corca-ai/wasmtex/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/corca-ai/wasmtex/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.5
+[0.1.4]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.4
+[0.1.3]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.3
+[0.1.2]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.2
 [0.1.1]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.1
 [0.1.0]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.0

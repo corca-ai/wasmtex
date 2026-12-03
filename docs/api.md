@@ -186,7 +186,7 @@ See [Execution model](execution-model.md) for the client/server boundary.
 - `getCompletionSnapshotState(): CompletionSnapshotState` — Returns the runtime completion snapshot state from the latest full compile.
 - `revealLine(line: number, file?: string): void` — Navigates the editor to a specific line/file.
 - `clearCache(): Promise<void>` — Clears the [persistent TeX Live cache](engine.md#persistent-cache) (IndexedDB) for the active TeX Live mirror namespace; use `clearTexliveCache({ version })` to clear every mirror for a year.
-- `dispose(): void` — Cleans up the editor, workers, and DOM.
+- `dispose(): void` — Cleans up the editor, workers, and DOM, and settles pending initialization. Later `init()` calls do nothing.
 
 ## Escape Hatches
 
@@ -235,6 +235,9 @@ Accessed via `editor.getViewer()`. These methods let you control the PDF preview
 Scale changes repaint the displayed document while a new PDF loads. They do not
 cancel that pending document: it is adopted at the latest scale. A newer PDF
 request or viewer destruction still supersedes the older load.
+If PDF parsing or first-page loading fails, the request rejects and releases its
+loading task. The previously displayed document remains available for viewing
+and download; a later valid PDF can still replace it.
 
 Offscreen canvas reuse retains at most two canvases and 16 MiB of RGBA pixels.
 Shrinking a document releases surplus pixel stores; displayed pages remain

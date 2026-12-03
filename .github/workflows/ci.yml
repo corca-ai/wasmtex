@@ -145,6 +145,18 @@ jobs:
           NODE_COMPILE_SMOKE: '1'
           WASMTEX_SMOKE_TEXLIVE_VERSION: ${{ matrix.year }}
           WASMTEX_SMOKE_TEXLIVE_URL: ${{ matrix.mirror }}
+      - name: Unicode worker restart on Node
+        run: npx vitest run src/engine/unicode-startup.smoke.test.ts
+        env:
+          WASMTEX_UNICODE_STARTUP_SMOKE: '1'
+          WASMTEX_SMOKE_TEXLIVE_VERSION: ${{ matrix.year }}
+          WASMTEX_SMOKE_TEXLIVE_URL: ${{ matrix.mirror }}
+      - name: Native bibliography routing and lite output
+        run: npx vitest run src/engine/bibliography-routing.smoke.test.ts
+        env:
+          WASMTEX_BIBLIOGRAPHY_SMOKE: '1'
+          WASMTEX_SMOKE_TEXLIVE_VERSION: ${{ matrix.year }}
+          WASMTEX_SMOKE_TEXLIVE_URL: ${{ matrix.mirror }}
       - name: LuaLaTeX virtual fonts and large math symbols on Chromium
         run: npx playwright test asset-download luatex-virtual-fonts --workers=1
         env:
@@ -186,7 +198,7 @@ jobs:
 
       - name: Editor input and output ownership
         if: matrix.year == '2026'
-        run: npx playwright test e2e/editor-input-retention.spec.ts e2e/editor-output-ownership.spec.ts e2e/viewer-canvas-retention.spec.ts --workers=1
+        run: npx playwright test e2e/cache-storage-lifecycle.spec.ts e2e/editor-input-retention.spec.ts e2e/editor-output-ownership.spec.ts e2e/editor-startup-lifecycle.spec.ts e2e/viewer-canvas-retention.spec.ts e2e/viewer-failed-load.spec.ts --workers=1
 
   # The published library bundle (`lib/`) is committed so `github:` installs resolve
   # `exports` without a build step (#146). Rebuild it and fail if it drifts from `src/`,

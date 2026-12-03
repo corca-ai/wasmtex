@@ -1,18 +1,28 @@
-/**
- * Strip TeX line comments for lightweight directive detection (e.g. deciding
- * whether a source uses `\bibliography`, `\makeindex`, …).
- *
- * A `%` starts a comment unless it is escaped — i.e. preceded by an **odd**
- * number of backslashes. So `\%` is a literal percent (kept), but `\\%` (an
- * escaped backslash followed by `%`) IS a comment. The regex consumes a leading
- * non-backslash (or line start) plus any run of *paired* backslashes before the
- * `%`; an even backslash run leaves the `%` as a comment, while an odd run can
- * never align the trailing `%` so the literal percent (and everything after it)
- * survives. `$1$2` preserves the leading char and the paired backslashes.
- */
+/** Strip TeX line comments while preserving line endings and escaped percents. */
 export function stripTexComments(source: string): string {
-  // Most chapter bodies have no comments. Avoid the capture-heavy expression
-  // in that case; absence of '%' makes comment removal exactly the identity.
+  // Most chapter bodies have no comments. Keep that common case allocation-free.
   if (!source.includes('%')) return source
-  return source.replace(/(^|[^\\])((?:\\\\)*)%.*$/gm, '$1$2')
+  let result = ''
+  let kept = 0
+  let escaped = false
+  for (let cursor = 0; cursor < source.length; cursor++) {
+    const ch = source[cursor]!
+    if (ch === '\\') {
+      escaped = !escaped
+      continue
+    }
+    if (ch === '%' && !escaped) {
+      result += source.slice(kept, cursor)
+      do {
+        cursor++
+      } while (cursor < source.length && !isLineEnd(source[cursor]!))
+      kept = cursor
+    }
+    escaped = false
+  }
+  return result + source.slice(kept)
+}
+
+function isLineEnd(ch: string): boolean {
+  return ch === '\n' || ch === '\r' || ch === '\u2028' || ch === '\u2029'
 }

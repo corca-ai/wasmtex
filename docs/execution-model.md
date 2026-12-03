@@ -74,6 +74,9 @@ The registry checks that a backend's declared stage matches its slot. The
 ready-made remote helpers POST to an integrator-owned endpoint; WasmTex does
 not deploy that service. `withCache` can wrap string-producing backends with
 keys that include stage, backend identity/version/options and request content.
+Request keys use the actual JSON representation, including `toJSON` values,
+with object keys sorted for stable identity. Cancellation is checked after
+asynchronous cache reads, backend execution and cache writes before returning.
 The integrator must update backend identity when changed server inputs can
 change output. See [bibliography backends](bibliography.md) and the
 [backend API](compiler-api.md#server-backends) for payloads and fallback behavior.

@@ -1,5 +1,6 @@
 import type { TexliveFileEntry } from '../types'
 import { isAssetResponse } from './asset-response'
+import { readResponseWithProgress } from './fetch-gz'
 import { PRELOAD_FILES } from './texlive-manifest'
 
 /** A response candidate, not a resolved TeX file. Installation must not create MEMFS aliases. */
@@ -83,7 +84,17 @@ export async function prefetchTexliveResponses(
       await response.body?.cancel()
       return
     }
-    const data = await response.arrayBuffer()
+    const data = (
+      await readResponseWithProgress(
+        response,
+        undefined,
+        (received) => {
+          if (received > MAX_FILE_BYTES)
+            throw new RangeError('Speculative response exceeds byte limit')
+        },
+        signal,
+      )
+    ).buffer
     if (!accepting() || data.byteLength > MAX_FILE_BYTES || bytes + data.byteLength > MAX_BYTES)
       return
     bytes += data.byteLength

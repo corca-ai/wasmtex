@@ -10,6 +10,7 @@
  *
  * Pure and dependency-free: unit-tested, and safe to call on every keystroke.
  */
+import { extractPreamble } from './preamble-utils'
 import { stripTexComments } from './tex-comments'
 
 export type TexEngine = 'pdflatex' | 'xelatex' | 'lualatex'
@@ -26,7 +27,8 @@ export interface EngineDetection {
 }
 
 /** `% !TEX program = xelatex`, `%!TEX TS-program=lualatex`, `% !TEX engine = xetex`. */
-const MAGIC_RE = /%\s*!\s*(?:TEX\s+)?(?:TS-)?(?:program|engine)\s*=\s*([A-Za-z]+)/i
+const MAGIC_RE =
+  /(?:^|[^\\])(?:\\\\)*%\s*!\s*(?:TEX\s+)?(?:TS-)?(?:program|engine)\s*=\s*([A-Za-z]+)/i
 
 /** Lua-only / lua-intent packages and primitives → lualatex. */
 const LUA_PACKAGES = new Set([
@@ -71,9 +73,11 @@ function normalizeEngineName(raw: string): TexEngine | null {
  * `\usepackage{fontspec}` does not trigger an engine switch.
  */
 function preambleOf(source: string): string {
-  const idx = source.indexOf('\\begin{document}')
-  const head = idx >= 0 ? source.slice(0, idx) : source.slice(0, 8192)
-  return stripTexComments(head)
+  const head = stripTexComments(extractPreamble(source)?.preamble ?? source.slice(0, 8192))
+  // Routing also accepts whitespace/comment-separated commands. This does not
+  // broaden the separate format/checkpoint boundary contract.
+  const marker = /(?:^|[^\\])(?:\\\\)*(\\begin\s*\{document\})/.exec(head)
+  return marker ? head.slice(0, marker.index + marker[0].length - marker[1]!.length) : head
 }
 
 /** Names of all `\usepackage`/`\RequirePackage` arguments in `preamble`. */

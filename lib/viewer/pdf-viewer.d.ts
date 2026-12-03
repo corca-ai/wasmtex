@@ -70,6 +70,7 @@ export declare class PdfViewer {
     private zoomLabel;
     private updateZoomLabel;
     render(pdfData: Uint8Array): Promise<number>;
+    private loadDocument;
     private renderAllPages;
     /** (Re)build the text-fallback index for `doc`, gated by `generation` so a newer
      *  render supersedes it. Skips when `doc` is already fully indexed. The text

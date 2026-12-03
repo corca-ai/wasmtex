@@ -46,6 +46,20 @@ describe('contentKey (#112)', () => {
     sparse[2] = 3 // leaves index 1 a hole
     expect(await contentKey({ modules: sparse })).toBe(await contentKey({ modules: [1, null, 3] }))
   })
+
+  it('uses the JSON representation of custom request values, including their property key', async () => {
+    const value = { toJSON: (key: string) => ({ field: key, value: 42 }) }
+    expect(await contentKey({ payload: value })).toBe(
+      await contentKey({ payload: { field: 'payload', value: 42 } }),
+    )
+    expect(await contentKey(value)).toBe(await contentKey({ field: '', value: 42 }))
+  })
+
+  it('rejects a cyclic request instead of producing a reusable key', async () => {
+    const cycle: { self?: unknown } = {}
+    cycle.self = cycle
+    await expect(contentKey(cycle)).rejects.toThrow(TypeError)
+  })
 })
 
 describe('withCache (#112)', () => {
@@ -117,5 +131,35 @@ describe('withCache (#112)', () => {
     expect(await makeindex.run({ idx: 'same' })).toBe('MAKEINDEX')
     expect(await xindy.run({ idx: 'same' })).toBe('XINDY')
     expect(xindyRun).toHaveBeenCalledOnce()
+  })
+
+  it('keeps requests with different JSON date values separate', async () => {
+    const backend: ToolBackend<{ date: Date }, string> = {
+      id: 'dated-export',
+      stage: 'export',
+      location: 'server',
+      run: async (request) => JSON.stringify(request),
+    }
+    const cached = withCache(backend, new MemoryCacheStore())
+    const first = { date: new Date('2025-01-01T00:00:00Z') }
+    const second = { date: new Date('2026-01-01T00:00:00Z') }
+
+    expect(await cached.run(first)).toBe(JSON.stringify(first))
+    expect(await cached.run(second)).toBe(JSON.stringify(second))
+  })
+
+  it('rejects cancellation while an asynchronous cache write is completing', async () => {
+    const controller = new AbortController()
+    const cancelled = new DOMException('The compiler operation changed', 'AbortError')
+    const { backend } = countingBackend()
+    const cached = withCache(backend, {
+      get: () => undefined,
+      async set() {
+        controller.abort(cancelled)
+        await Promise.resolve()
+      },
+    })
+
+    await expect(cached.run('a', { signal: controller.signal })).rejects.toBe(cancelled)
   })
 })

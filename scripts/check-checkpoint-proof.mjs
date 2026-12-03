@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { HeapCheckpointCompiler } from '../lib/engine/heap-checkpoints.js'
+import { stripTexComments } from '../lib/engine/tex-comments.js'
+import { generateBiblatexBbl } from '../lib/headless.js'
 const folder = fileURLToPath(new URL('../verification/checkpoints/', import.meta.url))
 const build = mkdtempSync(join(tmpdir(), 'wasmtex-lean-'))
 const lean = process.env.LEAN ?? 'lean'
@@ -43,6 +45,32 @@ try {
   const scanProof = run(['CheckpointScan.lean'])
   process.stdout.write(scanProof)
   kernelProof(scanProof)
+  const commentProof = run(['-o', join(build, 'TexComments.olean'), 'TexComments.lean'])
+  process.stdout.write(commentProof)
+  kernelProof(commentProof)
+  const comments = JSON.parse(run(['--run', 'TexCommentsBridge.lean']))
+  assert.equal(comments.length, 7381)
+  for (const row of comments) {
+    const input = String.fromCharCode(...row.input)
+    assert.equal(stripTexComments(input), String.fromCharCode(...row.output), JSON.stringify(row))
+  }
+  console.log(`Lean comment reference agrees with the built SDK on ${comments.length} UTF-16 cases`)
+  const escapeProof = run(['-o', join(build, 'BblEscape.olean'), 'BblEscape.lean'])
+  process.stdout.write(escapeProof)
+  kernelProof(escapeProof)
+  const escapes = JSON.parse(run(['--run', 'BblEscapeBridge.lean']))
+  assert.equal(escapes.length, 9362)
+  for (const row of escapes) {
+    const input = String.fromCharCode(...row.input)
+    const output = String.fromCharCode(...row.output)
+    const key = row.key ? input : 'entry'
+    const bbl = generateBiblatexBbl({ entries: [{ key, type: 'book',
+      title: row.key ? 'title' : input, fields: {},
+      location: { file: 'refs.bib', line: 1, column: 1 } }], citedKeys: [key] })
+    assert.ok(bbl.includes(row.key ? `\\entry{${output}}{book}{}{}` : `\\field{title}{${output}}`),
+      JSON.stringify(row))
+  }
+  console.log(`Lean BBL escaping reference agrees with the built SDK on ${escapes.length} UTF-16 cases`)
   const vectors = JSON.parse(run(['--run', 'Bridge.lean']))
   assert.ok(vectors.length > 1000)
   const engine = { supportsHeapCheckpoints: true, dropHeapCheckpoints: async () => {} }

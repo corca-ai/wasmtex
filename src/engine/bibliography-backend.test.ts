@@ -24,6 +24,20 @@ function entry(partial: Partial<BibEntry> & { key: string }): BibEntry {
 }
 
 describe('detectBibliographyMode', () => {
+  it.each([
+    '\\RequirePackage [backend=bibtex] {biblatex}',
+    '\\usepackage\n[backend={bibtex}]\n{other,biblatex}',
+    '\\PassOptionsToPackage{backend=bibtex}{other,biblatex}\n\\RequirePackage{biblatex}',
+    '\\PassOptionsToPackage{backend={bibtex}}{biblatex}\n\\RequirePackage{biblatex}',
+  ])('detects the package and effective backend in %s', (source) => {
+    expect(detectBibliographyMode(source)).toBe('biblatex')
+    expect(detectBiblatexBackend(source)).toBe('bibtex')
+  })
+
+  it('does not recognize a longer package name as biblatex', () => {
+    expect(detectBibliographyMode('\\usepackage{biblatex-extra}')).toBe('none')
+  })
+
   it('detects biblatex', () => {
     expect(detectBibliographyMode('\\usepackage{biblatex}')).toBe('biblatex')
     expect(detectBibliographyMode('\\usepackage[backend=biber,style=numeric]{biblatex}')).toBe(
@@ -107,6 +121,27 @@ describe('parseBcfCitedKeys', () => {
   it('passes through a * key (\\nocite{*}) for the caller to expand', () => {
     expect(parseBcfCitedKeys('<bcf:citekey order="1">*</bcf:citekey>')).toEqual(['*'])
   })
+  it('does not consume another element as attributes of an unfinished cite-key tag', () => {
+    expect(parseBcfCitedKeys('<bcf:citekey junk <bcf:other>fake</bcf:citekey>')).toEqual([])
+  })
+  it('decodes XML entities in citation keys', () => {
+    const bcf = [
+      'alpha&amp;beta',
+      'alpha&lt;beta',
+      'alpha&gt;beta',
+      'alpha&#38;beta',
+      'alpha&#x26;beta',
+    ]
+      .map((key) => `<bcf:citekey>${key}</bcf:citekey>`)
+      .join('')
+    expect(parseBcfCitedKeys(bcf)).toEqual([
+      'alpha&beta',
+      'alpha<beta',
+      'alpha>beta',
+      'alpha&beta',
+      'alpha&beta',
+    ])
+  })
 })
 
 // The composition `maybeRunBiblatex` inlines for its client fallback: cited keys from the
@@ -161,7 +196,7 @@ describe('generateBiblatexBbl', () => {
     const bbl = generateBiblatexBbl({ entries, citedKeys: ['knuth84'] })
     expect(bbl).toContain('\\entry{knuth84}{book}{}{}')
     expect(bbl).not.toContain('unused')
-    expect(bbl).toContain('\\begin{refsection}')
+    expect(bbl).toContain('\\refsection{0}')
     expect(bbl).toContain('\\enddatalist')
   })
 
@@ -173,6 +208,15 @@ describe('generateBiblatexBbl', () => {
     expect(bbl).toContain('given={Donald}')
   })
 
+  it('preserves an ampersand in the entry identity while escaping it in displayed fields', () => {
+    const bbl = generateBiblatexBbl({
+      entries: [entry({ key: 'a&b', title: 'A & B' })],
+      citedKeys: ['a&b'],
+    })
+    expect(bbl).toContain('\\entry{a&b}{article}')
+    expect(bbl).toContain('\\field{title}{A \\& B}')
+  })
+
   it('sorts by name/title/year (nty) by default', () => {
     const bbl = generateBiblatexBbl({ entries, citedKeys: ['lamport94', 'knuth84'] })
     // Knuth sorts before Lamport regardless of cite order.
@@ -182,6 +226,27 @@ describe('generateBiblatexBbl', () => {
   it('preserves cite order when sort is none', () => {
     const bbl = generateBiblatexBbl({ entries, citedKeys: ['lamport94', 'knuth84'], sort: 'none' })
     expect(bbl.indexOf('lamport94')).toBeLessThan(bbl.indexOf('knuth84'))
+  })
+
+  it('uses the emitted default data-list identity and sorting instead of source hints', () => {
+    const bbl = generateBiblatexBbl({
+      entries,
+      citedKeys: ['lamport94', 'knuth84'],
+      sort: 'nty',
+      bcf: '<bcf:datalist section="0" name="none/global//global/global/global" type="entry" sortingtemplatename="none"></bcf:datalist>',
+    })
+    expect(bbl).toContain('\\datalist[entry]{none/global//global/global/global}')
+    expect(bbl.indexOf('lamport94')).toBeLessThan(bbl.indexOf('knuth84'))
+  })
+
+  it('retains a style data-list identity while falling back to the supported nty order', () => {
+    const bbl = generateBiblatexBbl({
+      entries,
+      citedKeys: ['lamport94', 'knuth84'],
+      bcf: '<bcf:datalist section="0" name="nyt/global//global/global/global" type="entry" sortingtemplatename="nyt"></bcf:datalist>',
+    })
+    expect(bbl).toContain('\\datalist[entry]{nyt/global//global/global/global}')
+    expect(bbl.indexOf('knuth84')).toBeLessThan(bbl.indexOf('lamport94'))
   })
 
   it('emits each entry once even if cited repeatedly', () => {
