@@ -55,16 +55,17 @@ growth, not by the comment-state theorem.
 that retains a complete backslash run with a forward emitter that preserves source
 units and inserts a backslash only at an unescaped special. Their outputs agree for
 every UTF-16 input in both field and identifier contexts. The identifier context
-preserves literal ampersands. A separate theorem bounds the total backslashes
-inspected by the backward parity queries by the input length: distinct special
-positions cannot inspect the same preceding run.
+preserves literal ampersands. A separate theorem bounds backward parity probes
+by the input length, counting each preceding backslash and one terminating
+boundary/non-backslash check per special. Distinct special positions cannot
+inspect the same preceding run.
 
 The gate compares 9,362 generated cases against the built SDK's public BBL
 generator, covering special characters, backslash parity, Unicode line separators
 and surrogate units. The model covers the escaping stage after brace sanitization;
 it does not verify that sanitization, the JavaScript regular-expression engine,
-string allocation, or biblatex semantics. The work bound counts character visits
-in parity queries, not wall-clock time.
+string allocation, or biblatex semantics. The work bound counts parity probes,
+not every primitive JavaScript operation or wall-clock time.
 
 ## Lifecycle model
 

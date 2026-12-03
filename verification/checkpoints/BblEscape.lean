@@ -43,13 +43,13 @@ theorem escape_equivalent (key : Bool) (input : Text) :
     grouped key 0 input = forward key 0 input := by
   simpa using grouped_forward key 0 input
 
-/-- Backslashes inspected by the backward parity query at each special position.
-    Source traversal itself is a separate linear scan. -/
+/-- Parity probes at each special position: its backslash run plus the terminating
+    boundary/non-backslash check. Source traversal is a separate linear scan. -/
 def inspected (run : Nat) : Text → Nat
   | [] => 0
   | c :: rest =>
     if c == 92 then inspected (run + 1) rest
-    else if special false c then run + inspected 0 rest
+    else if special false c then run + 1 + inspected 0 rest
     else inspected 0 rest
 
 theorem inspected_bound (run : Nat) (input : Text) :
