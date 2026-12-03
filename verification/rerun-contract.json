@@ -1,0 +1,433 @@
+{
+  "sources": {
+    "RerunPolicy.tla": "85c90e9ae2cff8d5622d2caeb7ead25bb89b50baa98c5dde691f520d6a572f3c",
+    "RerunContract.tla": "5e9e115993e399daf8dcb5d8677cd637b0d3ebeda4071ca8d923b4fe4635b7f4"
+  },
+  "inputs": [
+    {
+      "source": {
+        "trace": "Aa",
+        "aux": "first"
+      },
+      "changed": false,
+      "requested": false,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "Aa",
+        "aux": "first"
+      },
+      "changed": true,
+      "requested": false,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "Aa",
+        "aux": "first"
+      },
+      "changed": false,
+      "requested": true,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "Aa",
+        "aux": "first"
+      },
+      "changed": true,
+      "requested": true,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "Aa",
+        "aux": "second"
+      },
+      "changed": false,
+      "requested": false,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "Aa",
+        "aux": "second"
+      },
+      "changed": true,
+      "requested": false,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "Aa",
+        "aux": "second"
+      },
+      "changed": false,
+      "requested": true,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "Aa",
+        "aux": "second"
+      },
+      "changed": true,
+      "requested": true,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "BB",
+        "aux": "first"
+      },
+      "changed": false,
+      "requested": false,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "BB",
+        "aux": "first"
+      },
+      "changed": true,
+      "requested": false,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "BB",
+        "aux": "first"
+      },
+      "changed": false,
+      "requested": true,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "BB",
+        "aux": "first"
+      },
+      "changed": true,
+      "requested": true,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "BB",
+        "aux": "second"
+      },
+      "changed": false,
+      "requested": false,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "BB",
+        "aux": "second"
+      },
+      "changed": true,
+      "requested": false,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "BB",
+        "aux": "second"
+      },
+      "changed": false,
+      "requested": true,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "BB",
+        "aux": "second"
+      },
+      "changed": true,
+      "requested": true,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "CC",
+        "aux": "first"
+      },
+      "changed": false,
+      "requested": false,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "CC",
+        "aux": "first"
+      },
+      "changed": true,
+      "requested": false,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "CC",
+        "aux": "first"
+      },
+      "changed": false,
+      "requested": true,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "CC",
+        "aux": "first"
+      },
+      "changed": true,
+      "requested": true,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "CC",
+        "aux": "second"
+      },
+      "changed": false,
+      "requested": false,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "CC",
+        "aux": "second"
+      },
+      "changed": true,
+      "requested": false,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "CC",
+        "aux": "second"
+      },
+      "changed": false,
+      "requested": true,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "CC",
+        "aux": "second"
+      },
+      "changed": true,
+      "requested": true,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "unknown",
+        "aux": "unknown"
+      },
+      "changed": false,
+      "requested": false,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "unknown",
+        "aux": "unknown"
+      },
+      "changed": true,
+      "requested": false,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "unknown",
+        "aux": "unknown"
+      },
+      "changed": false,
+      "requested": true,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "unknown",
+        "aux": "unknown"
+      },
+      "changed": true,
+      "requested": true,
+      "kind": "decide"
+    },
+    {
+      "source": {
+        "trace": "unknown",
+        "aux": "unknown"
+      },
+      "changed": false,
+      "requested": false,
+      "kind": "reset"
+    }
+  ],
+  "models": [
+    {
+      "limit": 0,
+      "states": [
+        "[0,\"none\",\"none\"]"
+      ],
+      "transitions": [
+        [[0, "converged"], [0, "limit"], [0, "limit"], [0, "limit"], [0, "converged"], [0, "limit"], [0, "limit"], [0, "limit"], [0, "converged"], [0, "limit"], [0, "limit"], [0, "limit"], [0, "converged"], [0, "limit"], [0, "limit"], [0, "limit"], [0, "converged"], [0, "limit"], [0, "limit"], [0, "limit"], [0, "converged"], [0, "limit"], [0, "limit"], [0, "limit"], [0, "converged"], [0, "limit"], [0, "limit"], [0, "limit"], [0, "reset"]]
+      ]
+    },
+    {
+      "limit": 1,
+      "states": [
+        "[0,\"none\",\"none\"]",
+        "[1,\"Aa\",\"first\"]",
+        "[1,\"Aa\",\"second\"]",
+        "[1,\"BB\",\"first\"]",
+        "[1,\"BB\",\"second\"]",
+        "[1,\"CC\",\"first\"]",
+        "[1,\"CC\",\"second\"]",
+        "[1,\"none\",\"none\"]"
+      ],
+      "transitions": [
+        [[0, "converged"], [1, "running"], [1, "running"], [1, "running"], [0, "converged"], [2, "running"], [2, "running"], [2, "running"], [0, "converged"], [3, "running"], [3, "running"], [3, "running"], [0, "converged"], [4, "running"], [4, "running"], [4, "running"], [0, "converged"], [5, "running"], [5, "running"], [5, "running"], [0, "converged"], [6, "running"], [6, "running"], [6, "running"], [0, "converged"], [7, "running"], [7, "running"], [7, "running"], [0, "reset"]],
+        [[0, "converged"], [1, "limit"], [1, "limit"], [1, "limit"], [0, "converged"], [1, "limit"], [1, "limit"], [1, "limit"], [0, "converged"], [1, "limit"], [1, "limit"], [1, "limit"], [0, "converged"], [1, "limit"], [1, "limit"], [1, "limit"], [0, "converged"], [1, "limit"], [1, "limit"], [1, "limit"], [0, "converged"], [1, "limit"], [1, "limit"], [1, "limit"], [0, "converged"], [1, "limit"], [1, "limit"], [1, "limit"], [0, "reset"]],
+        [[0, "converged"], [2, "limit"], [2, "limit"], [2, "limit"], [0, "converged"], [2, "limit"], [2, "limit"], [2, "limit"], [0, "converged"], [2, "limit"], [2, "limit"], [2, "limit"], [0, "converged"], [2, "limit"], [2, "limit"], [2, "limit"], [0, "converged"], [2, "limit"], [2, "limit"], [2, "limit"], [0, "converged"], [2, "limit"], [2, "limit"], [2, "limit"], [0, "converged"], [2, "limit"], [2, "limit"], [2, "limit"], [0, "reset"]],
+        [[0, "converged"], [3, "limit"], [3, "limit"], [3, "limit"], [0, "converged"], [3, "limit"], [3, "limit"], [3, "limit"], [0, "converged"], [3, "limit"], [3, "limit"], [3, "limit"], [0, "converged"], [3, "limit"], [3, "limit"], [3, "limit"], [0, "converged"], [3, "limit"], [3, "limit"], [3, "limit"], [0, "converged"], [3, "limit"], [3, "limit"], [3, "limit"], [0, "converged"], [3, "limit"], [3, "limit"], [3, "limit"], [0, "reset"]],
+        [[0, "converged"], [4, "limit"], [4, "limit"], [4, "limit"], [0, "converged"], [4, "limit"], [4, "limit"], [4, "limit"], [0, "converged"], [4, "limit"], [4, "limit"], [4, "limit"], [0, "converged"], [4, "limit"], [4, "limit"], [4, "limit"], [0, "converged"], [4, "limit"], [4, "limit"], [4, "limit"], [0, "converged"], [4, "limit"], [4, "limit"], [4, "limit"], [0, "converged"], [4, "limit"], [4, "limit"], [4, "limit"], [0, "reset"]],
+        [[0, "converged"], [5, "limit"], [5, "limit"], [5, "limit"], [0, "converged"], [5, "limit"], [5, "limit"], [5, "limit"], [0, "converged"], [5, "limit"], [5, "limit"], [5, "limit"], [0, "converged"], [5, "limit"], [5, "limit"], [5, "limit"], [0, "converged"], [5, "limit"], [5, "limit"], [5, "limit"], [0, "converged"], [5, "limit"], [5, "limit"], [5, "limit"], [0, "converged"], [5, "limit"], [5, "limit"], [5, "limit"], [0, "reset"]],
+        [[0, "converged"], [6, "limit"], [6, "limit"], [6, "limit"], [0, "converged"], [6, "limit"], [6, "limit"], [6, "limit"], [0, "converged"], [6, "limit"], [6, "limit"], [6, "limit"], [0, "converged"], [6, "limit"], [6, "limit"], [6, "limit"], [0, "converged"], [6, "limit"], [6, "limit"], [6, "limit"], [0, "converged"], [6, "limit"], [6, "limit"], [6, "limit"], [0, "converged"], [6, "limit"], [6, "limit"], [6, "limit"], [0, "reset"]],
+        [[0, "converged"], [7, "limit"], [7, "limit"], [7, "limit"], [0, "converged"], [7, "limit"], [7, "limit"], [7, "limit"], [0, "converged"], [7, "limit"], [7, "limit"], [7, "limit"], [0, "converged"], [7, "limit"], [7, "limit"], [7, "limit"], [0, "converged"], [7, "limit"], [7, "limit"], [7, "limit"], [0, "converged"], [7, "limit"], [7, "limit"], [7, "limit"], [0, "converged"], [7, "limit"], [7, "limit"], [7, "limit"], [0, "reset"]]
+      ]
+    },
+    {
+      "limit": 3,
+      "states": [
+        "[0,\"none\",\"none\"]",
+        "[1,\"Aa\",\"first\"]",
+        "[1,\"Aa\",\"second\"]",
+        "[1,\"BB\",\"first\"]",
+        "[1,\"BB\",\"second\"]",
+        "[1,\"CC\",\"first\"]",
+        "[1,\"CC\",\"second\"]",
+        "[1,\"none\",\"none\"]",
+        "[2,\"Aa\",\"first\"]",
+        "[2,\"Aa\",\"second\"]",
+        "[2,\"BB\",\"first\"]",
+        "[2,\"BB\",\"second\"]",
+        "[2,\"CC\",\"first\"]",
+        "[2,\"CC\",\"second\"]",
+        "[2,\"none\",\"none\"]",
+        "[3,\"Aa\",\"first\"]",
+        "[3,\"Aa\",\"second\"]",
+        "[3,\"BB\",\"first\"]",
+        "[3,\"BB\",\"second\"]",
+        "[3,\"CC\",\"first\"]",
+        "[3,\"CC\",\"second\"]",
+        "[3,\"none\",\"none\"]"
+      ],
+      "transitions": [
+        [[0, "converged"], [1, "running"], [1, "running"], [1, "running"], [0, "converged"], [2, "running"], [2, "running"], [2, "running"], [0, "converged"], [3, "running"], [3, "running"], [3, "running"], [0, "converged"], [4, "running"], [4, "running"], [4, "running"], [0, "converged"], [5, "running"], [5, "running"], [5, "running"], [0, "converged"], [6, "running"], [6, "running"], [6, "running"], [0, "converged"], [7, "running"], [7, "running"], [7, "running"], [0, "reset"]],
+        [[0, "converged"], [8, "running"], [1, "no-progress"], [8, "running"], [0, "converged"], [9, "running"], [9, "running"], [9, "running"], [0, "converged"], [10, "running"], [10, "running"], [10, "running"], [0, "converged"], [11, "running"], [11, "running"], [11, "running"], [0, "converged"], [12, "running"], [12, "running"], [12, "running"], [0, "converged"], [13, "running"], [13, "running"], [13, "running"], [0, "converged"], [14, "running"], [14, "running"], [14, "running"], [0, "reset"]],
+        [[0, "converged"], [8, "running"], [8, "running"], [8, "running"], [0, "converged"], [9, "running"], [2, "no-progress"], [9, "running"], [0, "converged"], [10, "running"], [10, "running"], [10, "running"], [0, "converged"], [11, "running"], [11, "running"], [11, "running"], [0, "converged"], [12, "running"], [12, "running"], [12, "running"], [0, "converged"], [13, "running"], [13, "running"], [13, "running"], [0, "converged"], [14, "running"], [14, "running"], [14, "running"], [0, "reset"]],
+        [[0, "converged"], [8, "running"], [8, "running"], [8, "running"], [0, "converged"], [9, "running"], [9, "running"], [9, "running"], [0, "converged"], [10, "running"], [3, "no-progress"], [10, "running"], [0, "converged"], [11, "running"], [11, "running"], [11, "running"], [0, "converged"], [12, "running"], [12, "running"], [12, "running"], [0, "converged"], [13, "running"], [13, "running"], [13, "running"], [0, "converged"], [14, "running"], [14, "running"], [14, "running"], [0, "reset"]],
+        [[0, "converged"], [8, "running"], [8, "running"], [8, "running"], [0, "converged"], [9, "running"], [9, "running"], [9, "running"], [0, "converged"], [10, "running"], [10, "running"], [10, "running"], [0, "converged"], [11, "running"], [4, "no-progress"], [11, "running"], [0, "converged"], [12, "running"], [12, "running"], [12, "running"], [0, "converged"], [13, "running"], [13, "running"], [13, "running"], [0, "converged"], [14, "running"], [14, "running"], [14, "running"], [0, "reset"]],
+        [[0, "converged"], [8, "running"], [8, "running"], [8, "running"], [0, "converged"], [9, "running"], [9, "running"], [9, "running"], [0, "converged"], [10, "running"], [10, "running"], [10, "running"], [0, "converged"], [11, "running"], [11, "running"], [11, "running"], [0, "converged"], [12, "running"], [5, "no-progress"], [12, "running"], [0, "converged"], [13, "running"], [13, "running"], [13, "running"], [0, "converged"], [14, "running"], [14, "running"], [14, "running"], [0, "reset"]],
+        [[0, "converged"], [8, "running"], [8, "running"], [8, "running"], [0, "converged"], [9, "running"], [9, "running"], [9, "running"], [0, "converged"], [10, "running"], [10, "running"], [10, "running"], [0, "converged"], [11, "running"], [11, "running"], [11, "running"], [0, "converged"], [12, "running"], [12, "running"], [12, "running"], [0, "converged"], [13, "running"], [6, "no-progress"], [13, "running"], [0, "converged"], [14, "running"], [14, "running"], [14, "running"], [0, "reset"]],
+        [[0, "converged"], [8, "running"], [8, "running"], [8, "running"], [0, "converged"], [9, "running"], [9, "running"], [9, "running"], [0, "converged"], [10, "running"], [10, "running"], [10, "running"], [0, "converged"], [11, "running"], [11, "running"], [11, "running"], [0, "converged"], [12, "running"], [12, "running"], [12, "running"], [0, "converged"], [13, "running"], [13, "running"], [13, "running"], [0, "converged"], [14, "running"], [14, "running"], [14, "running"], [0, "reset"]],
+        [[0, "converged"], [15, "running"], [8, "no-progress"], [15, "running"], [0, "converged"], [16, "running"], [16, "running"], [16, "running"], [0, "converged"], [17, "running"], [17, "running"], [17, "running"], [0, "converged"], [18, "running"], [18, "running"], [18, "running"], [0, "converged"], [19, "running"], [19, "running"], [19, "running"], [0, "converged"], [20, "running"], [20, "running"], [20, "running"], [0, "converged"], [21, "running"], [21, "running"], [21, "running"], [0, "reset"]],
+        [[0, "converged"], [15, "running"], [15, "running"], [15, "running"], [0, "converged"], [16, "running"], [9, "no-progress"], [16, "running"], [0, "converged"], [17, "running"], [17, "running"], [17, "running"], [0, "converged"], [18, "running"], [18, "running"], [18, "running"], [0, "converged"], [19, "running"], [19, "running"], [19, "running"], [0, "converged"], [20, "running"], [20, "running"], [20, "running"], [0, "converged"], [21, "running"], [21, "running"], [21, "running"], [0, "reset"]],
+        [[0, "converged"], [15, "running"], [15, "running"], [15, "running"], [0, "converged"], [16, "running"], [16, "running"], [16, "running"], [0, "converged"], [17, "running"], [10, "no-progress"], [17, "running"], [0, "converged"], [18, "running"], [18, "running"], [18, "running"], [0, "converged"], [19, "running"], [19, "running"], [19, "running"], [0, "converged"], [20, "running"], [20, "running"], [20, "running"], [0, "converged"], [21, "running"], [21, "running"], [21, "running"], [0, "reset"]],
+        [[0, "converged"], [15, "running"], [15, "running"], [15, "running"], [0, "converged"], [16, "running"], [16, "running"], [16, "running"], [0, "converged"], [17, "running"], [17, "running"], [17, "running"], [0, "converged"], [18, "running"], [11, "no-progress"], [18, "running"], [0, "converged"], [19, "running"], [19, "running"], [19, "running"], [0, "converged"], [20, "running"], [20, "running"], [20, "running"], [0, "converged"], [21, "running"], [21, "running"], [21, "running"], [0, "reset"]],
+        [[0, "converged"], [15, "running"], [15, "running"], [15, "running"], [0, "converged"], [16, "running"], [16, "running"], [16, "running"], [0, "converged"], [17, "running"], [17, "running"], [17, "running"], [0, "converged"], [18, "running"], [18, "running"], [18, "running"], [0, "converged"], [19, "running"], [12, "no-progress"], [19, "running"], [0, "converged"], [20, "running"], [20, "running"], [20, "running"], [0, "converged"], [21, "running"], [21, "running"], [21, "running"], [0, "reset"]],
+        [[0, "converged"], [15, "running"], [15, "running"], [15, "running"], [0, "converged"], [16, "running"], [16, "running"], [16, "running"], [0, "converged"], [17, "running"], [17, "running"], [17, "running"], [0, "converged"], [18, "running"], [18, "running"], [18, "running"], [0, "converged"], [19, "running"], [19, "running"], [19, "running"], [0, "converged"], [20, "running"], [13, "no-progress"], [20, "running"], [0, "converged"], [21, "running"], [21, "running"], [21, "running"], [0, "reset"]],
+        [[0, "converged"], [15, "running"], [15, "running"], [15, "running"], [0, "converged"], [16, "running"], [16, "running"], [16, "running"], [0, "converged"], [17, "running"], [17, "running"], [17, "running"], [0, "converged"], [18, "running"], [18, "running"], [18, "running"], [0, "converged"], [19, "running"], [19, "running"], [19, "running"], [0, "converged"], [20, "running"], [20, "running"], [20, "running"], [0, "converged"], [21, "running"], [21, "running"], [21, "running"], [0, "reset"]],
+        [[0, "converged"], [15, "limit"], [15, "limit"], [15, "limit"], [0, "converged"], [15, "limit"], [15, "limit"], [15, "limit"], [0, "converged"], [15, "limit"], [15, "limit"], [15, "limit"], [0, "converged"], [15, "limit"], [15, "limit"], [15, "limit"], [0, "converged"], [15, "limit"], [15, "limit"], [15, "limit"], [0, "converged"], [15, "limit"], [15, "limit"], [15, "limit"], [0, "converged"], [15, "limit"], [15, "limit"], [15, "limit"], [0, "reset"]],
+        [[0, "converged"], [16, "limit"], [16, "limit"], [16, "limit"], [0, "converged"], [16, "limit"], [16, "limit"], [16, "limit"], [0, "converged"], [16, "limit"], [16, "limit"], [16, "limit"], [0, "converged"], [16, "limit"], [16, "limit"], [16, "limit"], [0, "converged"], [16, "limit"], [16, "limit"], [16, "limit"], [0, "converged"], [16, "limit"], [16, "limit"], [16, "limit"], [0, "converged"], [16, "limit"], [16, "limit"], [16, "limit"], [0, "reset"]],
+        [[0, "converged"], [17, "limit"], [17, "limit"], [17, "limit"], [0, "converged"], [17, "limit"], [17, "limit"], [17, "limit"], [0, "converged"], [17, "limit"], [17, "limit"], [17, "limit"], [0, "converged"], [17, "limit"], [17, "limit"], [17, "limit"], [0, "converged"], [17, "limit"], [17, "limit"], [17, "limit"], [0, "converged"], [17, "limit"], [17, "limit"], [17, "limit"], [0, "converged"], [17, "limit"], [17, "limit"], [17, "limit"], [0, "reset"]],
+        [[0, "converged"], [18, "limit"], [18, "limit"], [18, "limit"], [0, "converged"], [18, "limit"], [18, "limit"], [18, "limit"], [0, "converged"], [18, "limit"], [18, "limit"], [18, "limit"], [0, "converged"], [18, "limit"], [18, "limit"], [18, "limit"], [0, "converged"], [18, "limit"], [18, "limit"], [18, "limit"], [0, "converged"], [18, "limit"], [18, "limit"], [18, "limit"], [0, "converged"], [18, "limit"], [18, "limit"], [18, "limit"], [0, "reset"]],
+        [[0, "converged"], [19, "limit"], [19, "limit"], [19, "limit"], [0, "converged"], [19, "limit"], [19, "limit"], [19, "limit"], [0, "converged"], [19, "limit"], [19, "limit"], [19, "limit"], [0, "converged"], [19, "limit"], [19, "limit"], [19, "limit"], [0, "converged"], [19, "limit"], [19, "limit"], [19, "limit"], [0, "converged"], [19, "limit"], [19, "limit"], [19, "limit"], [0, "converged"], [19, "limit"], [19, "limit"], [19, "limit"], [0, "reset"]],
+        [[0, "converged"], [20, "limit"], [20, "limit"], [20, "limit"], [0, "converged"], [20, "limit"], [20, "limit"], [20, "limit"], [0, "converged"], [20, "limit"], [20, "limit"], [20, "limit"], [0, "converged"], [20, "limit"], [20, "limit"], [20, "limit"], [0, "converged"], [20, "limit"], [20, "limit"], [20, "limit"], [0, "converged"], [20, "limit"], [20, "limit"], [20, "limit"], [0, "converged"], [20, "limit"], [20, "limit"], [20, "limit"], [0, "reset"]],
+        [[0, "converged"], [21, "limit"], [21, "limit"], [21, "limit"], [0, "converged"], [21, "limit"], [21, "limit"], [21, "limit"], [0, "converged"], [21, "limit"], [21, "limit"], [21, "limit"], [0, "converged"], [21, "limit"], [21, "limit"], [21, "limit"], [0, "converged"], [21, "limit"], [21, "limit"], [21, "limit"], [0, "converged"], [21, "limit"], [21, "limit"], [21, "limit"], [0, "converged"], [21, "limit"], [21, "limit"], [21, "limit"], [0, "reset"]]
+      ]
+    },
+    {
+      "limit": 5,
+      "states": [
+        "[0,\"none\",\"none\"]",
+        "[1,\"Aa\",\"first\"]",
+        "[1,\"Aa\",\"second\"]",
+        "[1,\"BB\",\"first\"]",
+        "[1,\"BB\",\"second\"]",
+        "[1,\"CC\",\"first\"]",
+        "[1,\"CC\",\"second\"]",
+        "[1,\"none\",\"none\"]",
+        "[2,\"Aa\",\"first\"]",
+        "[2,\"Aa\",\"second\"]",
+        "[2,\"BB\",\"first\"]",
+        "[2,\"BB\",\"second\"]",
+        "[2,\"CC\",\"first\"]",
+        "[2,\"CC\",\"second\"]",
+        "[2,\"none\",\"none\"]",
+        "[3,\"Aa\",\"first\"]",
+        "[3,\"Aa\",\"second\"]",
+        "[3,\"BB\",\"first\"]",
+        "[3,\"BB\",\"second\"]",
+        "[3,\"CC\",\"first\"]",
+        "[3,\"CC\",\"second\"]",
+        "[3,\"none\",\"none\"]",
+        "[4,\"Aa\",\"first\"]",
+        "[4,\"Aa\",\"second\"]",
+        "[4,\"BB\",\"first\"]",
+        "[4,\"BB\",\"second\"]",
+        "[4,\"CC\",\"first\"]",
+        "[4,\"CC\",\"second\"]",
+        "[4,\"none\",\"none\"]",
+        "[5,\"Aa\",\"first\"]",
+        "[5,\"Aa\",\"second\"]",
+        "[5,\"BB\",\"first\"]",
+        "[5,\"BB\",\"second\"]",
+        "[5,\"CC\",\"first\"]",
+        "[5,\"CC\",\"second\"]",
+        "[5,\"none\",\"none\"]"
+      ],
+      "transitions": [
+        [[0, "converged"], [1, "running"], [1, "running"], [1, "running"], [0, "converged"], [2, "running"], [2, "running"], [2, "running"], [0, "converged"], [3, "running"], [3, "running"], [3, "running"], [0, "converged"], [4, "running"], [4, "running"], [4, "running"], [0, "converged"], [5, "running"], [5, "running"], [5, "running"], [0, "converged"], [6, "running"], [6, "running"], [6, "running"], [0, "converged"], [7, "running"], [7, "running"], [7, "running"], [0, "reset"]],
+        [[0, "converged"], [8, "running"], [1, "no-progress"], [8, "running"], [0, "converged"], [9, "running"], [9, "running"], [9, "running"], [0, "converged"], [10, "running"], [10, "running"], [10, "running"], [0, "converged"], [11, "running"], [11, "running"], [11, "running"], [0, "converged"], [12, "running"], [12, "running"], [12, "running"], [0, "converged"], [13, "running"], [13, "running"], [13, "running"], [0, "converged"], [14, "running"], [14, "running"], [14, "running"], [0, "reset"]],
+        [[0, "converged"], [8, "running"], [8, "running"], [8, "running"], [0, "converged"], [9, "running"], [2, "no-progress"], [9, "running"], [0, "converged"], [10, "running"], [10, "running"], [10, "running"], [0, "converged"], [11, "running"], [11, "running"], [11, "running"], [0, "converged"], [12, "running"], [12, "running"], [12, "running"], [0, "converged"], [13, "running"], [13, "running"], [13, "running"], [0, "converged"], [14, "running"], [14, "running"], [14, "running"], [0, "reset"]],
+        [[0, "converged"], [8, "running"], [8, "running"], [8, "running"], [0, "converged"], [9, "running"], [9, "running"], [9, "running"], [0, "converged"], [10, "running"], [3, "no-progress"], [10, "running"], [0, "converged"], [11, "running"], [11, "running"], [11, "running"], [0, "converged"], [12, "running"], [12, "running"], [12, "running"], [0, "converged"], [13, "running"], [13, "running"], [13, "running"], [0, "converged"], [14, "running"], [14, "running"], [14, "running"], [0, "reset"]],
+        [[0, "converged"], [8, "running"], [8, "running"], [8, "running"], [0, "converged"], [9, "running"], [9, "running"], [9, "running"], [0, "converged"], [10, "running"], [10, "running"], [10, "running"], [0, "converged"], [11, "running"], [4, "no-progress"], [11, "running"], [0, "converged"], [12, "running"], [12, "running"], [12, "running"], [0, "converged"], [13, "running"], [13, "running"], [13, "running"], [0, "converged"], [14, "running"], [14, "running"], [14, "running"], [0, "reset"]],
+        [[0, "converged"], [8, "running"], [8, "running"], [8, "running"], [0, "converged"], [9, "running"], [9, "running"], [9, "running"], [0, "converged"], [10, "running"], [10, "running"], [10, "running"], [0, "converged"], [11, "running"], [11, "running"], [11, "running"], [0, "converged"], [12, "running"], [5, "no-progress"], [12, "running"], [0, "converged"], [13, "running"], [13, "running"], [13, "running"], [0, "converged"], [14, "running"], [14, "running"], [14, "running"], [0, "reset"]],
+        [[0, "converged"], [8, "running"], [8, "running"], [8, "running"], [0, "converged"], [9, "running"], [9, "running"], [9, "running"], [0, "converged"], [10, "running"], [10, "running"], [10, "running"], [0, "converged"], [11, "running"], [11, "running"], [11, "running"], [0, "converged"], [12, "running"], [12, "running"], [12, "running"], [0, "converged"], [13, "running"], [6, "no-progress"], [13, "running"], [0, "converged"], [14, "running"], [14, "running"], [14, "running"], [0, "reset"]],
+        [[0, "converged"], [8, "running"], [8, "running"], [8, "running"], [0, "converged"], [9, "running"], [9, "running"], [9, "running"], [0, "converged"], [10, "running"], [10, "running"], [10, "running"], [0, "converged"], [11, "running"], [11, "running"], [11, "running"], [0, "converged"], [12, "running"], [12, "running"], [12, "running"], [0, "converged"], [13, "running"], [13, "running"], [13, "running"], [0, "converged"], [14, "running"], [14, "running"], [14, "running"], [0, "reset"]],
+        [[0, "converged"], [15, "running"], [8, "no-progress"], [15, "running"], [0, "converged"], [16, "running"], [16, "running"], [16, "running"], [0, "converged"], [17, "running"], [17, "running"], [17, "running"], [0, "converged"], [18, "running"], [18, "running"], [18, "running"], [0, "converged"], [19, "running"], [19, "running"], [19, "running"], [0, "converged"], [20, "running"], [20, "running"], [20, "running"], [0, "converged"], [21, "running"], [21, "running"], [21, "running"], [0, "reset"]],
+        [[0, "converged"], [15, "running"], [15, "running"], [15, "running"], [0, "converged"], [16, "running"], [9, "no-progress"], [16, "running"], [0, "converged"], [17, "running"], [17, "running"], [17, "running"], [0, "converged"], [18, "running"], [18, "running"], [18, "running"], [0, "converged"], [19, "running"], [19, "running"], [19, "running"], [0, "converged"], [20, "running"], [20, "running"], [20, "running"], [0, "converged"], [21, "running"], [21, "running"], [21, "running"], [0, "reset"]],
+        [[0, "converged"], [15, "running"], [15, "running"], [15, "running"], [0, "converged"], [16, "running"], [16, "running"], [16, "running"], [0, "converged"], [17, "running"], [10, "no-progress"], [17, "running"], [0, "converged"], [18, "running"], [18, "running"], [18, "running"], [0, "converged"], [19, "running"], [19, "running"], [19, "running"], [0, "converged"], [20, "running"], [20, "running"], [20, "running"], [0, "converged"], [21, "running"], [21, "running"], [21, "running"], [0, "reset"]],
+        [[0, "converged"], [15, "running"], [15, "running"], [15, "running"], [0, "converged"], [16, "running"], [16, "running"], [16, "running"], [0, "converged"], [17, "running"], [17, "running"], [17, "running"], [0, "converged"], [18, "running"], [11, "no-progress"], [18, "running"], [0, "converged"], [19, "running"], [19, "running"], [19, "running"], [0, "converged"], [20, "running"], [20, "running"], [20, "running"], [0, "converged"], [21, "running"], [21, "running"], [21, "running"], [0, "reset"]],
+        [[0, "converged"], [15, "running"], [15, "running"], [15, "running"], [0, "converged"], [16, "running"], [16, "running"], [16, "running"], [0, "converged"], [17, "running"], [17, "running"], [17, "running"], [0, "converged"], [18, "running"], [18, "running"], [18, "running"], [0, "converged"], [19, "running"], [12, "no-progress"], [19, "running"], [0, "converged"], [20, "running"], [20, "running"], [20, "running"], [0, "converged"], [21, "running"], [21, "running"], [21, "running"], [0, "reset"]],
+        [[0, "converged"], [15, "running"], [15, "running"], [15, "running"], [0, "converged"], [16, "running"], [16, "running"], [16, "running"], [0, "converged"], [17, "running"], [17, "running"], [17, "running"], [0, "converged"], [18, "running"], [18, "running"], [18, "running"], [0, "converged"], [19, "running"], [19, "running"], [19, "running"], [0, "converged"], [20, "running"], [13, "no-progress"], [20, "running"], [0, "converged"], [21, "running"], [21, "running"], [21, "running"], [0, "reset"]],
+        [[0, "converged"], [15, "running"], [15, "running"], [15, "running"], [0, "converged"], [16, "running"], [16, "running"], [16, "running"], [0, "converged"], [17, "running"], [17, "running"], [17, "running"], [0, "converged"], [18, "running"], [18, "running"], [18, "running"], [0, "converged"], [19, "running"], [19, "running"], [19, "running"], [0, "converged"], [20, "running"], [20, "running"], [20, "running"], [0, "converged"], [21, "running"], [21, "running"], [21, "running"], [0, "reset"]],
+        [[0, "converged"], [22, "running"], [15, "no-progress"], [22, "running"], [0, "converged"], [23, "running"], [23, "running"], [23, "running"], [0, "converged"], [24, "running"], [24, "running"], [24, "running"], [0, "converged"], [25, "running"], [25, "running"], [25, "running"], [0, "converged"], [26, "running"], [26, "running"], [26, "running"], [0, "converged"], [27, "running"], [27, "running"], [27, "running"], [0, "converged"], [28, "running"], [28, "running"], [28, "running"], [0, "reset"]],
+        [[0, "converged"], [22, "running"], [22, "running"], [22, "running"], [0, "converged"], [23, "running"], [16, "no-progress"], [23, "running"], [0, "converged"], [24, "running"], [24, "running"], [24, "running"], [0, "converged"], [25, "running"], [25, "running"], [25, "running"], [0, "converged"], [26, "running"], [26, "running"], [26, "running"], [0, "converged"], [27, "running"], [27, "running"], [27, "running"], [0, "converged"], [28, "running"], [28, "running"], [28, "running"], [0, "reset"]],
+        [[0, "converged"], [22, "running"], [22, "running"], [22, "running"], [0, "converged"], [23, "running"], [23, "running"], [23, "running"], [0, "converged"], [24, "running"], [17, "no-progress"], [24, "running"], [0, "converged"], [25, "running"], [25, "running"], [25, "running"], [0, "converged"], [26, "running"], [26, "running"], [26, "running"], [0, "converged"], [27, "running"], [27, "running"], [27, "running"], [0, "converged"], [28, "running"], [28, "running"], [28, "running"], [0, "reset"]],
+        [[0, "converged"], [22, "running"], [22, "running"], [22, "running"], [0, "converged"], [23, "running"], [23, "running"], [23, "running"], [0, "converged"], [24, "running"], [24, "running"], [24, "running"], [0, "converged"], [25, "running"], [18, "no-progress"], [25, "running"], [0, "converged"], [26, "running"], [26, "running"], [26, "running"], [0, "converged"], [27, "running"], [27, "running"], [27, "running"], [0, "converged"], [28, "running"], [28, "running"], [28, "running"], [0, "reset"]],
+        [[0, "converged"], [22, "running"], [22, "running"], [22, "running"], [0, "converged"], [23, "running"], [23, "running"], [23, "running"], [0, "converged"], [24, "running"], [24, "running"], [24, "running"], [0, "converged"], [25, "running"], [25, "running"], [25, "running"], [0, "converged"], [26, "running"], [19, "no-progress"], [26, "running"], [0, "converged"], [27, "running"], [27, "running"], [27, "running"], [0, "converged"], [28, "running"], [28, "running"], [28, "running"], [0, "reset"]],
+        [[0, "converged"], [22, "running"], [22, "running"], [22, "running"], [0, "converged"], [23, "running"], [23, "running"], [23, "running"], [0, "converged"], [24, "running"], [24, "running"], [24, "running"], [0, "converged"], [25, "running"], [25, "running"], [25, "running"], [0, "converged"], [26, "running"], [26, "running"], [26, "running"], [0, "converged"], [27, "running"], [20, "no-progress"], [27, "running"], [0, "converged"], [28, "running"], [28, "running"], [28, "running"], [0, "reset"]],
+        [[0, "converged"], [22, "running"], [22, "running"], [22, "running"], [0, "converged"], [23, "running"], [23, "running"], [23, "running"], [0, "converged"], [24, "running"], [24, "running"], [24, "running"], [0, "converged"], [25, "running"], [25, "running"], [25, "running"], [0, "converged"], [26, "running"], [26, "running"], [26, "running"], [0, "converged"], [27, "running"], [27, "running"], [27, "running"], [0, "converged"], [28, "running"], [28, "running"], [28, "running"], [0, "reset"]],
+        [[0, "converged"], [29, "running"], [22, "no-progress"], [29, "running"], [0, "converged"], [30, "running"], [30, "running"], [30, "running"], [0, "converged"], [31, "running"], [31, "running"], [31, "running"], [0, "converged"], [32, "running"], [32, "running"], [32, "running"], [0, "converged"], [33, "running"], [33, "running"], [33, "running"], [0, "converged"], [34, "running"], [34, "running"], [34, "running"], [0, "converged"], [35, "running"], [35, "running"], [35, "running"], [0, "reset"]],
+        [[0, "converged"], [29, "running"], [29, "running"], [29, "running"], [0, "converged"], [30, "running"], [23, "no-progress"], [30, "running"], [0, "converged"], [31, "running"], [31, "running"], [31, "running"], [0, "converged"], [32, "running"], [32, "running"], [32, "running"], [0, "converged"], [33, "running"], [33, "running"], [33, "running"], [0, "converged"], [34, "running"], [34, "running"], [34, "running"], [0, "converged"], [35, "running"], [35, "running"], [35, "running"], [0, "reset"]],
+        [[0, "converged"], [29, "running"], [29, "running"], [29, "running"], [0, "converged"], [30, "running"], [30, "running"], [30, "running"], [0, "converged"], [31, "running"], [24, "no-progress"], [31, "running"], [0, "converged"], [32, "running"], [32, "running"], [32, "running"], [0, "converged"], [33, "running"], [33, "running"], [33, "running"], [0, "converged"], [34, "running"], [34, "running"], [34, "running"], [0, "converged"], [35, "running"], [35, "running"], [35, "running"], [0, "reset"]],
+        [[0, "converged"], [29, "running"], [29, "running"], [29, "running"], [0, "converged"], [30, "running"], [30, "running"], [30, "running"], [0, "converged"], [31, "running"], [31, "running"], [31, "running"], [0, "converged"], [32, "running"], [25, "no-progress"], [32, "running"], [0, "converged"], [33, "running"], [33, "running"], [33, "running"], [0, "converged"], [34, "running"], [34, "running"], [34, "running"], [0, "converged"], [35, "running"], [35, "running"], [35, "running"], [0, "reset"]],
+        [[0, "converged"], [29, "running"], [29, "running"], [29, "running"], [0, "converged"], [30, "running"], [30, "running"], [30, "running"], [0, "converged"], [31, "running"], [31, "running"], [31, "running"], [0, "converged"], [32, "running"], [32, "running"], [32, "running"], [0, "converged"], [33, "running"], [26, "no-progress"], [33, "running"], [0, "converged"], [34, "running"], [34, "running"], [34, "running"], [0, "converged"], [35, "running"], [35, "running"], [35, "running"], [0, "reset"]],
+        [[0, "converged"], [29, "running"], [29, "running"], [29, "running"], [0, "converged"], [30, "running"], [30, "running"], [30, "running"], [0, "converged"], [31, "running"], [31, "running"], [31, "running"], [0, "converged"], [32, "running"], [32, "running"], [32, "running"], [0, "converged"], [33, "running"], [33, "running"], [33, "running"], [0, "converged"], [34, "running"], [27, "no-progress"], [34, "running"], [0, "converged"], [35, "running"], [35, "running"], [35, "running"], [0, "reset"]],
+        [[0, "converged"], [29, "running"], [29, "running"], [29, "running"], [0, "converged"], [30, "running"], [30, "running"], [30, "running"], [0, "converged"], [31, "running"], [31, "running"], [31, "running"], [0, "converged"], [32, "running"], [32, "running"], [32, "running"], [0, "converged"], [33, "running"], [33, "running"], [33, "running"], [0, "converged"], [34, "running"], [34, "running"], [34, "running"], [0, "converged"], [35, "running"], [35, "running"], [35, "running"], [0, "reset"]],
+        [[0, "converged"], [29, "limit"], [29, "limit"], [29, "limit"], [0, "converged"], [29, "limit"], [29, "limit"], [29, "limit"], [0, "converged"], [29, "limit"], [29, "limit"], [29, "limit"], [0, "converged"], [29, "limit"], [29, "limit"], [29, "limit"], [0, "converged"], [29, "limit"], [29, "limit"], [29, "limit"], [0, "converged"], [29, "limit"], [29, "limit"], [29, "limit"], [0, "converged"], [29, "limit"], [29, "limit"], [29, "limit"], [0, "reset"]],
+        [[0, "converged"], [30, "limit"], [30, "limit"], [30, "limit"], [0, "converged"], [30, "limit"], [30, "limit"], [30, "limit"], [0, "converged"], [30, "limit"], [30, "limit"], [30, "limit"], [0, "converged"], [30, "limit"], [30, "limit"], [30, "limit"], [0, "converged"], [30, "limit"], [30, "limit"], [30, "limit"], [0, "converged"], [30, "limit"], [30, "limit"], [30, "limit"], [0, "converged"], [30, "limit"], [30, "limit"], [30, "limit"], [0, "reset"]],
+        [[0, "converged"], [31, "limit"], [31, "limit"], [31, "limit"], [0, "converged"], [31, "limit"], [31, "limit"], [31, "limit"], [0, "converged"], [31, "limit"], [31, "limit"], [31, "limit"], [0, "converged"], [31, "limit"], [31, "limit"], [31, "limit"], [0, "converged"], [31, "limit"], [31, "limit"], [31, "limit"], [0, "converged"], [31, "limit"], [31, "limit"], [31, "limit"], [0, "converged"], [31, "limit"], [31, "limit"], [31, "limit"], [0, "reset"]],
+        [[0, "converged"], [32, "limit"], [32, "limit"], [32, "limit"], [0, "converged"], [32, "limit"], [32, "limit"], [32, "limit"], [0, "converged"], [32, "limit"], [32, "limit"], [32, "limit"], [0, "converged"], [32, "limit"], [32, "limit"], [32, "limit"], [0, "converged"], [32, "limit"], [32, "limit"], [32, "limit"], [0, "converged"], [32, "limit"], [32, "limit"], [32, "limit"], [0, "converged"], [32, "limit"], [32, "limit"], [32, "limit"], [0, "reset"]],
+        [[0, "converged"], [33, "limit"], [33, "limit"], [33, "limit"], [0, "converged"], [33, "limit"], [33, "limit"], [33, "limit"], [0, "converged"], [33, "limit"], [33, "limit"], [33, "limit"], [0, "converged"], [33, "limit"], [33, "limit"], [33, "limit"], [0, "converged"], [33, "limit"], [33, "limit"], [33, "limit"], [0, "converged"], [33, "limit"], [33, "limit"], [33, "limit"], [0, "converged"], [33, "limit"], [33, "limit"], [33, "limit"], [0, "reset"]],
+        [[0, "converged"], [34, "limit"], [34, "limit"], [34, "limit"], [0, "converged"], [34, "limit"], [34, "limit"], [34, "limit"], [0, "converged"], [34, "limit"], [34, "limit"], [34, "limit"], [0, "converged"], [34, "limit"], [34, "limit"], [34, "limit"], [0, "converged"], [34, "limit"], [34, "limit"], [34, "limit"], [0, "converged"], [34, "limit"], [34, "limit"], [34, "limit"], [0, "converged"], [34, "limit"], [34, "limit"], [34, "limit"], [0, "reset"]],
+        [[0, "converged"], [35, "limit"], [35, "limit"], [35, "limit"], [0, "converged"], [35, "limit"], [35, "limit"], [35, "limit"], [0, "converged"], [35, "limit"], [35, "limit"], [35, "limit"], [0, "converged"], [35, "limit"], [35, "limit"], [35, "limit"], [0, "converged"], [35, "limit"], [35, "limit"], [35, "limit"], [0, "converged"], [35, "limit"], [35, "limit"], [35, "limit"], [0, "converged"], [35, "limit"], [35, "limit"], [35, "limit"], [0, "reset"]]
+      ]
+    }
+  ]
+}
