@@ -21,6 +21,7 @@ try {
     ['LegacyGeneration', 'CheckpointLifecycle', 'NoStaleCompletion'],
     ['RerunConvergence', 'RerunConvergence', null],
     ['LegacyRerunHash', 'RerunConvergence', 'NoFalseNoProgress'],
+    ['LegacyRerunTraceOnly', 'RerunConvergence', 'NoFalseNoProgress'],
     ['SiblingOwnership', 'SiblingOwnership', null],
     ['LegacySiblingOwnership', 'SiblingOwnership', 'SiblingsOwned'],
     ['LegacyExportEpoch', 'SiblingOwnership', 'NoStaleExport'],

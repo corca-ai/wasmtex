@@ -39,7 +39,8 @@ describe.runIf(RUN)('native bibliography routing and lite output', () => {
         compiler.setFile(
           'main.tex',
           String.raw`\documentclass{custom}
-\begin{document}Cite \cite{${beta},${alpha}}.\printbibliography\end{document}`,
+\begin{document}\section{Current}\label{current}Reference \ref{current}.
+Cite \cite{${beta},${alpha}}.\printbibliography\end{document}`,
         )
         compiler.setFile(
           'REFS.BIB',
@@ -60,6 +61,8 @@ describe.runIf(RUN)('native bibliography routing and lite output', () => {
           result.log,
         ).toEqual([])
         expect(result.log).not.toMatch(/Citation .+ undefined|Empty bibliography/)
+        expect(result.log).not.toMatch(/undefined references|Please rerun LaTeX/)
+        expect(result.telemetry?.referencesSettled).toBe(true)
         expect(
           [...result.log.matchAll(/WASMTEX-BIB-KEY:([^\r\n]+)/g)].map((match) => match[1]),
         ).toEqual(keys)

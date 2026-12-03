@@ -70,6 +70,14 @@ describe('RerunController', () => {
     expect(decision).toEqual({ rerun: false, stopped: 'no-progress' })
   })
 
+  it('cannot infer no progress from repeated incomplete evidence, but still stops at the limit', () => {
+    const controller = new RerunController(3)
+    for (let pass = 0; pass < 3; pass++) {
+      expect(controller.decide(RERUN_LOG, null)).toEqual({ rerun: true })
+    }
+    expect(controller.decide(RERUN_LOG, null)).toEqual({ rerun: false, stopped: 'limit' })
+  })
+
   it('a converged pass does not block a later genuine rerun with the same signature', () => {
     // A clean (non-rerun) pass must not seed the no-progress baseline: if the controller is
     // reused and the next pass legitimately asks for a rerun while the cross-ref signature

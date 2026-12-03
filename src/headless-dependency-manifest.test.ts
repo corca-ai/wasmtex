@@ -91,6 +91,47 @@ function indexedCompiler(engine: FakeEngine, index: (request: { idx: string }) =
 }
 
 describe('WasmTexCompiler dependency manifest composition', () => {
+  it('does not infer no progress from an incomplete auxiliary graph', async () => {
+    const compiler = new WasmTexCompiler({ files: { 'main.tex': '\\documentclass{book}' } })
+    const engine = new FakeEngine('\\@input{missing.aux}')
+    const compile = engine.compile.bind(engine)
+    vi.spyOn(engine, 'compile').mockImplementation(async () => ({
+      ...(await compile()),
+      semanticTrace: 'L:unchanged-label-name',
+      log: 'Rerun to get cross-references right',
+    }))
+    installFakeEngine(compiler, engine)
+    const result = await compiler.compile()
+    expect(engine.compileCount).toBe(6)
+    expect(result.telemetry?.referencesSettled).toBe(false)
+    compiler.dispose()
+  })
+
+  it.each([
+    'main.aux',
+    'chapter.aux',
+  ])('settles changing %s state even when semantic command names are unchanged', async (changing) => {
+    const compiler = new WasmTexCompiler({ files: { 'main.tex': '\\documentclass{book}' } })
+    const engine = new FakeEngine('')
+    const compile = engine.compile.bind(engine)
+    vi.spyOn(engine, 'compile').mockImplementation(async () => ({
+      ...(await compile()),
+      semanticTrace: 'C:unchanged-citation',
+      log: engine.compileCount < 3 ? 'Package biblatex Warning: Please rerun LaTeX.' : '',
+    }))
+    const read = engine.readFile.bind(engine)
+    vi.spyOn(engine, 'readFile').mockImplementation(async (path) => {
+      if (path === changing) return `\\newlabel{current}{{${Math.min(engine.compileCount, 2)}}{1}}`
+      if (path === 'main.aux') return '\\@input{chapter.aux}'
+      return read(path)
+    })
+    installFakeEngine(compiler, engine)
+    const result = await compiler.compile()
+    expect(engine.compileCount).toBe(3)
+    expect(result.telemetry?.referencesSettled).toBe(true)
+    compiler.dispose()
+  })
+
   it('settles changing PDF outlines even when label/ref command names are unchanged', async () => {
     const compiler = new WasmTexCompiler({ files: { 'main.tex': '\\documentclass{book}' } })
     const engine = new FakeEngine('')

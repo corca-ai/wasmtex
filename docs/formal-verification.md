@@ -159,12 +159,17 @@ not a proof of cryptographic injectivity or serialized format validity.
 
 [`RerunConvergence.tla`](../verification/checkpoints/RerunConvergence.tla) follows
 the branches of `RerunController.decide`: convergence, the rerun limit, repeated
-state, and a changed auxiliary file. Three states (two with a legacy collision)
-and a limit of three reruns bound the model. TLC checks that a no-progress stop
-requires equal supplied states and that a run terminates under weak fairness of
-decision calls. The legacy configuration must produce a counterexample. This
-does not prove that a supplied semantic trace describes all TeX state, nor that
-the engine itself terminates or reaches mathematically settled references.
+state, and a changed auxiliary file. Three trace values (two with a legacy
+collision), two auxiliary states, incomplete evidence and a limit of three
+reruns bound the model. TLC checks that a no-progress stop requires equal
+supplied states and that a run terminates under weak fairness of decision calls.
+Both legacy hashing and omitted auxiliary evidence must produce counterexamples.
+The compiler includes the bounded auxiliary graph and requested outline state;
+an incomplete graph cannot establish no progress. Clean passes avoid this
+additional graph walk. Native bibliography/reference tests reproduce the old
+premature stop and require the first compile to settle. This does not prove
+that observed files describe every package's state, nor that the engine itself
+terminates or reaches mathematically settled references.
 
 The annual [`state-source-evidence`](../e2e/state-source-evidence.spec.ts) browser
 test uses the built SDK and real engines. It checks preamble edits, persistent

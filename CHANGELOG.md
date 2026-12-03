@@ -47,6 +47,9 @@ breaking changes are called out under **Changed** with a ⚠️ marker.
   database deletion and subsequent cache use without a stale connection.
 - Report durable writes and deletes only after transaction commit, and reject
   transactions that roll back after their individual request succeeds.
+- Include the auxiliary-file graph in rerun progress evidence so unchanged
+  command traces cannot stop bibliography/reference settlement prematurely.
+  Incomplete evidence retains the bounded rerun limit.
 
 - Decode XML-escaped BCF citation keys and preserve literal ampersands in BBL
   entry identifiers while escaping displayed field text.

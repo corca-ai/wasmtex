@@ -77,7 +77,7 @@ import { MakeindexEngine } from './engine/makeindex-engine'
 import { buildDiagnostics, isOverfullBox, parseTexErrors } from './engine/parse-errors'
 import { extractPreamble } from './engine/preamble-utils'
 import { previewErrorsCovered } from './engine/preview-diagnostics'
-import { RerunController, signatureOf } from './engine/rerun-controller'
+import { needsRerun, RerunController, signatureOf } from './engine/rerun-controller'
 import {
   type IndexJob,
   opensListInPreamble,
@@ -1341,15 +1341,26 @@ export class WasmTexCompiler {
     return JSON.stringify(lists)
   }
 
-  private async rerunSignature(result: CompileResult): Promise<string> {
+  private async rerunSignature(result: CompileResult): Promise<string | null> {
     const trace = result.semanticTrace ?? result.log
-    if (!result.log.includes('Rerun to get outlines right')) return signatureOf(trace)
-    // Label/ref command names do not describe PDF bookmarks. Include the
-    // actual outline state before declaring an outline rerun to be stuck.
-    const out = (
-      await this.operations.observe(this.engine?.readFile(`${this.jobBase}.out`))
+    if (!needsRerun(result.log)) return signatureOf(trace)
+    // Command names do not describe changing reference values or biblatex's
+    // BBL checksums. Include the complete bounded aux graph before concluding
+    // that a requested rerun made no progress. Incomplete evidence can only
+    // stop at the existing pass limit, never establish equal state.
+    const engine = this.engine!
+    const aux = (
+      await this.operations.observe(
+        readAuxFiles(`${this.jobBase}.aux`, async (path) =>
+          (await this.operations.observe(engine.readFile(path))).resume(),
+        ),
+      )
     ).resume()
-    return signatureOf(`${trace}\n${out ?? ''}`)
+    if (!parseAuxFiles(aux).complete) return null
+    const out = result.log.includes('Rerun to get outlines right')
+      ? (await this.operations.observe(engine.readFile(`${this.jobBase}.out`))).resume()
+      : null
+    return JSON.stringify([trace, aux.files, out])
   }
 
   /**
