@@ -5,11 +5,13 @@ All notable changes to WasmTex are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-WasmTex is pre-1.0 and distributed via `github:corca-ai/wasmtex#main` (there is no npm
-release yet). While the API is stabilizing, minor versions may include breaking changes;
+WasmTex is pre-1.0 and distributed as versioned GitHub release archives or via
+`github:corca-ai/wasmtex#main` (there is no npm release yet). While the API is stabilizing, minor versions may include breaking changes;
 breaking changes are called out under **Changed** with a ⚠️ marker.
 
 ## [Unreleased]
+
+## [0.1.5] - 2026-12-03
 
 ### Fixed
 
@@ -52,6 +54,25 @@ breaking changes are called out under **Changed** with a ⚠️ marker.
 
 - Check failed PDF load ownership and the final adoption boundary with bounded
   TLA+ models and real PDF.js failure/recovery regressions.
+
+## [0.1.4] - 2026-12-03
+
+### Fixed
+
+- Retire stale figure/export workers across workspace transitions, synchronize
+  explicit binary writes and preserve asynchronous export input ownership.
+- Release obsolete compiler/editor constructor buffers and preserve binary
+  assets in editor project exports.
+- Preserve PDF load, repaint and delayed text-index ownership; release viewer
+  callbacks, navigation data, DOM and late canvas work after destruction.
+
+### Changed
+
+- Use a read-only SIMD page search with an exact scalar fallback for pdfTeX
+  checkpoint scans, preserving native WASM, formats and capacity limits.
+- Bound recycled PDF.js canvases to two canvases and 16 MiB of pixel storage.
+- Qualify scoped memory predicates with Lean 4, lifecycle admission with bounded
+  TLA+ models, and output/retention with native and browser regressions.
 
 ## [0.1.3] - 2026-12-02
 
@@ -458,6 +479,10 @@ real-time PDF preview.
 - Licensing & compliance tooling: per-version license manifests, SBOM generation,
   corresponding-source archives, and release-notice gates.
 
-[Unreleased]: https://github.com/corca-ai/wasmtex/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/corca-ai/wasmtex/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.5
+[0.1.4]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.4
+[0.1.3]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.3
+[0.1.2]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.2
 [0.1.1]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.1
 [0.1.0]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.0
