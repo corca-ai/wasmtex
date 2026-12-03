@@ -34,6 +34,18 @@ retaining `Aa` in a preview after an edit to the colliding string `BB`.
 
 ## Lifecycle model
 
+[`WorkerStartup.tla`](../verification/checkpoints/WorkerStartup.tla) separates
+worker readiness, asset preparation and final startup completion across two
+initializations. It checks that retired or failed workers leave no active asset
+read and that an invalidated initialization cannot report success. Legacy
+configurations must expose dynamic signal ownership, failure after readiness and
+unguarded completion. Fair progress assumes reads complete or honor cancellation;
+this bounded model does not prove browser networking or worker termination.
+The [startup tests](../src/engine/worker-startup-lifecycle.test.ts) drive the real
+SDK protocol boundary with controlled worker and download events. Annual native
+[restart tests](../src/engine/unicode-startup.smoke.test.ts) separately qualify
+format installation in replacement XeTeX and LuaTeX workers.
+
 [`CheckpointLifecycle.tla`](../verification/checkpoints/CheckpointLifecycle.tla)
 models capture, selection, edit, reset, eviction and delayed resume completion.
 Two source values collide under the legacy fingerprint, two checkpoint IDs and

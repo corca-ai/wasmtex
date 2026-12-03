@@ -95,6 +95,43 @@ describe('transport prefetch', () => {
     expect(files.reduce((sum, file) => sum + file.data.byteLength, 0)).toBe(8 * 1024 * 1024)
   })
 
+  it('cancels an oversized speculative response before downloading the whole file', async () => {
+    let produced = 0
+    let cancelled = false
+    const size = 8 * 1024 * 1024
+    vi.stubGlobal(
+      'fetch',
+      async () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            pull(controller) {
+              if (produced === size) {
+                controller.close()
+                return
+              }
+              const chunk = new Uint8Array(64 * 1024)
+              produced += chunk.length
+              controller.enqueue(chunk)
+            },
+            cancel() {
+              cancelled = true
+            },
+          }),
+        ),
+    )
+
+    const files = await prefetchTexliveResponses(
+      [String.raw`\usepackage{large}`],
+      'https://mirror/',
+      new AbortController().signal,
+      new Set(['26/already.sty']),
+    )
+
+    expect(files).toEqual([])
+    expect(cancelled).toBe(true)
+    expect(produced).toBeLessThan(size)
+  })
+
   it('never admits an HTML error page as a prefetched package', async () => {
     vi.stubGlobal(
       'fetch',

@@ -87,6 +87,7 @@ export abstract class BaseWorkerEngine<TMsg = unknown> {
   public onAssetDownload?: (event: AssetDownloadEvent) => void
   private assetDownloadFailure: AssetDownloadError | null = null
   private rejectStartup: ((reason: Error) => void) | null = null
+  private lifetime = new AbortController()
   protected assetDownloads = new AssetDownloadSession((event) => this.onAssetDownload?.(event))
 
   /** @internal One compiler owns the allowance across main and auxiliary engines. */
@@ -119,6 +120,11 @@ export abstract class BaseWorkerEngine<TMsg = unknown> {
     return this.status
   }
 
+  /** @internal Capture after init() starts; cancellation remains bound to that worker. */
+  get lifecycleSignal(): AbortSignal {
+    return this.lifetime.signal
+  }
+
   terminate(): void {
     if (this.worker) {
       this.worker.terminate()
@@ -133,6 +139,7 @@ export abstract class BaseWorkerEngine<TMsg = unknown> {
   protected waitForStartup(
     setup: (resolve: () => void, reject: (reason: Error) => void) => void,
   ): Promise<void> {
+    this.lifetime = new AbortController()
     let rejectStartup!: (reason: Error) => void
     const ready = new Promise<void>((resolve, reject) => {
       rejectStartup = reject
@@ -218,6 +225,7 @@ export abstract class BaseWorkerEngine<TMsg = unknown> {
    *  concrete Error to surface a real failure (e.g. a worker crash). No-op when idle. */
   protected rejectAllPending(reason: string | Error): void {
     const err = reason instanceof Error ? reason : abortError(reason)
+    this.lifetime.abort(err)
     this.rejectStartup?.(err)
     this.rejectStartup = null
     for (const queue of this.pendingResponses.values()) {

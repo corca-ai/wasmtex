@@ -22,6 +22,19 @@ maintained patches and build flags to their assumptions and tests. The
 
 ## Engine Setup
 
+Worker readiness and complete engine initialization are separate. Startup also
+waits for format and warmup preparation and, for XeLaTeX, the PDF converter.
+Termination or failure of an owning worker cancels its startup downloads and
+rejects initialization. A replacement worker cannot inherit the retired
+initialization's continuations. Concurrent Unicode initialization callers share
+the same work, including converter readiness.
+
+Unicode engines retain fetched format bytes across worker restarts, but reinstall
+them into each new worker's filesystem. A terminated worker's injected-format
+flag and full-pass preview evidence are discarded. The annual
+[restart regression](../src/engine/unicode-startup.smoke.test.ts) compiles through
+the same engine instance before and after termination; it uses released formats.
+
 ### Consuming the library: sync a verified set (recommended)
 
 Follow [engine asset setup](assets.md) to obtain and serve a manifest-verified set.

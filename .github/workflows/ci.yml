@@ -145,6 +145,12 @@ jobs:
           NODE_COMPILE_SMOKE: '1'
           WASMTEX_SMOKE_TEXLIVE_VERSION: ${{ matrix.year }}
           WASMTEX_SMOKE_TEXLIVE_URL: ${{ matrix.mirror }}
+      - name: Unicode worker restart on Node
+        run: npx vitest run src/engine/unicode-startup.smoke.test.ts
+        env:
+          WASMTEX_UNICODE_STARTUP_SMOKE: '1'
+          WASMTEX_SMOKE_TEXLIVE_VERSION: ${{ matrix.year }}
+          WASMTEX_SMOKE_TEXLIVE_URL: ${{ matrix.mirror }}
       - name: LuaLaTeX virtual fonts and large math symbols on Chromium
         run: npx playwright test asset-download luatex-virtual-fonts --workers=1
         env:

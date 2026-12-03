@@ -276,6 +276,7 @@ export abstract class BaseTexFmtEngine implements CompileEngine {
   protected readonly resolverProfile: CompletionSnapshotProfile
   public onAssetDownload?: (event: AssetDownloadEvent) => void
   protected downloadAbort = new AbortController()
+  private initTask: Promise<void> | null = null
   protected downloads = new AssetDownloadSession((event) => this.onAssetDownload?.(event))
   public onProgress?: (progress: number) => void
   public onFileDownload?: (filename: string) => void
@@ -321,8 +322,21 @@ export abstract class BaseTexFmtEngine implements CompileEngine {
    *  prebuilt format and warmup assets; then inject the warmup set once the
    *  worker is ready. A populated durable cache (a prior session) is preferred
    *  over a CDN prefetch, so return visits do ~zero network. */
-  protected async initTex(): Promise<TexFmtWarmSet[]> {
-    this.downloadAbort = new AbortController()
+  protected async initTex(): Promise<void> {
+    if (this.initTask) return this.initTask
+    const controller = new AbortController()
+    this.downloadAbort = controller
+    const task = this.prepareTexStartup(controller)
+    this.initTask = task
+    try {
+      await task
+    } finally {
+      if (this.initTask === task) this.initTask = null
+    }
+  }
+
+  private async prepareTexStartup(controller: AbortController): Promise<void> {
+    if (!this.tex.isReady()) this.clearInjectedFormat()
     this.tex.onFileDownload = (f) => {
       this.persist.downloadCount++
       this.onFileDownload?.(f)
@@ -331,14 +345,26 @@ export abstract class BaseTexFmtEngine implements CompileEngine {
     // would be dead. Format-download progress is reported directly from
     // preloadFormat (streamed read), mirroring the pdfTeX engine.
     // Kick off network/IndexedDB reads immediately; they need no worker.
-    const fmtP = this.preloadFormat()
     const initP = this.tex.init()
-    const assetsP = this.loadDurable().then((durable) =>
-      durable && durable.files.length > 0
+    const extras = this.extraCacheDrivers()
+    const extraReady = Promise.all(extras.map((driver) => driver.init()))
+    const signal = AbortSignal.any([
+      controller.signal,
+      this.tex.lifecycleSignal,
+      ...extras.map((driver) => driver.lifecycleSignal),
+    ])
+    // Observe all worker failures immediately, including an auxiliary worker
+    // that fails while the primary format is still downloading.
+    void extraReady.catch((error) => controller.abort(error))
+    const fmtP = this.preloadFormat(signal)
+    const assetsP = this.loadDurable(signal).then((durable) => {
+      signal.throwIfAborted()
+      return durable && durable.files.length > 0
         ? this.durableToAssets(durable)
-        : this.fetchWarmupAssets(),
-    )
+        : this.fetchWarmupAssets(signal)
+    })
     const [, , assets] = await Promise.all([fmtP, initP, assetsP])
+    signal.throwIfAborted()
     const warmSets = [assets]
     if (this.suppliedWarmup) {
       warmSets.push({
@@ -354,7 +380,11 @@ export abstract class BaseTexFmtEngine implements CompileEngine {
       })
     }
     for (const set of warmSets) this.injectWarmupAssets(this.tex, set)
-    return warmSets
+    await extraReady
+    signal.throwIfAborted()
+    for (const driver of extras) {
+      for (const set of warmSets) this.injectWarmupAssets(driver, set)
+    }
   }
 
   /** Count a file fetched by an auxiliary worker (e.g. xetex's dvipdfmx) toward the
@@ -371,19 +401,22 @@ export abstract class BaseTexFmtEngine implements CompileEngine {
     return []
   }
 
-  /** Rehydrate an auxiliary worker from the durable/warmup set resolved at init. Call only
-   *  AFTER that worker's own init() so its preload queue is live — preloads are fire-and-forget
-   *  and a not-yet-ready worker silently drops them. */
-  protected rehydrateExtraDriver(driver: CompileWorkerDriver, warmSets: TexFmtWarmSet[]): void {
-    for (const set of warmSets) this.injectWarmupAssets(driver, set)
+  /** Retire every worker and its startup; a new worker needs its own format injection. */
+  protected terminateTex(): void {
+    this.downloadAbort.abort()
+    this.initTask = null
+    this.tex.terminate()
+    for (const driver of this.extraCacheDrivers()) driver.terminate()
+    this.clearInjectedFormat()
   }
 
   /** Load the durable cache (if enabled) from a prior session. The durable set is
    *  already on disk, so don't re-persist until new files are fetched. */
-  private async loadDurable(): Promise<WarmupCache | null> {
+  private async loadDurable(signal: AbortSignal): Promise<WarmupCache | null> {
     if (!this.durableCache) return null
     try {
       const stored = await this.durableCache.load()
+      signal.throwIfAborted()
       if (stored) this.persist.lastPersisted = 0
       return stored
     } catch {
@@ -406,22 +439,24 @@ export abstract class BaseTexFmtEngine implements CompileEngine {
    *  `<fmt>.gz` (format files are large and compress ~5×), decompressing in the
    *  browser; falls back to the plain `.fmt`. Only an absent
    *  format leaves `fmtBytes` null and {@link ensureFormat} builds it. */
-  private async preloadFormat(): Promise<void> {
+  private async preloadFormat(signal: AbortSignal): Promise<void> {
     if (!this.formatUrl || this.fmtBytes) return
-    const gzBytes = await this.tryPreloadGzFormat()
+    const gzBytes = await this.tryPreloadGzFormat(signal)
+    signal.throwIfAborted()
     if (gzBytes) {
       this.fmtBytes = gzBytes
       return
     }
-    const bytes = await this.downloadFormatBytes(this.formatUrl)
+    const bytes = await this.downloadFormatBytes(this.formatUrl, signal)
+    signal.throwIfAborted()
     if (bytes === null) return
     this.fmtBytes = bytes
   }
 
-  private downloadFormatBytes(url: string, compressed = false) {
+  private downloadFormatBytes(url: string, signal: AbortSignal, compressed = false) {
     return this.downloads.read(url, {
       asset: 'format',
-      signal: this.downloadAbort.signal,
+      signal,
       validate: async (bytes) => {
         if (compressed && bytes[0] === 0x1f && bytes[1] === 0x8b) {
           const stream = new Response(bytes as BodyInit).body?.pipeThrough(
@@ -432,7 +467,7 @@ export abstract class BaseTexFmtEngine implements CompileEngine {
               new Response(stream),
               undefined,
               undefined,
-              this.downloadAbort.signal,
+              signal,
             )
         }
         if (!this.looksLikeFormat(bytes)) throw new AssetDownloadError('invalid')
@@ -447,9 +482,9 @@ export abstract class BaseTexFmtEngine implements CompileEngine {
    *  `.gz` raw would leave the bytes gzip-compressed, and looksLikeFormat (length + non-'<'
    *  first byte) would wrongly accept the gzip-magic blob — booting the engine from garbage
    *  and suppressing the plain-.fmt fallback. Mirrors fetchGzWithFallback's gate. */
-  private async tryPreloadGzFormat(): Promise<Uint8Array | null> {
+  private async tryPreloadGzFormat(signal: AbortSignal): Promise<Uint8Array | null> {
     if (!this.formatUrl || typeof DecompressionStream === 'undefined') return null
-    return this.downloadFormatBytes(`${this.formatUrl}.gz`, true)
+    return this.downloadFormatBytes(`${this.formatUrl}.gz`, signal, true)
   }
 
   /** Guard against a server returning 200 + an HTML/SPA-fallback page for a
@@ -461,14 +496,14 @@ export abstract class BaseTexFmtEngine implements CompileEngine {
 
   /** Prefetch the bloom filter and every warmup file in parallel (worker not
    *  needed yet). Best-effort: failures just fall back to on-demand sync XHR. */
-  private async fetchWarmupAssets(): Promise<TexFmtWarmSet> {
+  private async fetchWarmupAssets(signal: AbortSignal): Promise<TexFmtWarmSet> {
     if (!this.warmup) return { bloom: null, files: [], notFound: [], source: 'warmup-cache' }
     const { texliveUrl, preload, notFound, concurrency = 8 } = this.warmup
     const fetchBuf = async (url: string): Promise<ArrayBuffer | null> => {
       try {
         const bytes = await this.downloads.read(url, {
           asset: 'data',
-          signal: this.downloadAbort.signal,
+          signal,
           retry: false,
         })
         return bytes ? new Uint8Array(bytes).buffer : null
@@ -478,7 +513,7 @@ export abstract class BaseTexFmtEngine implements CompileEngine {
     }
     const bloomP = this.suppliedWarmup?.bloomFilter
       ? Promise.resolve(this.suppliedWarmup.bloomFilter)
-      : fetchBloomFilter(texliveUrl, { signal: this.downloadAbort.signal }, undefined, (event) =>
+      : fetchBloomFilter(texliveUrl, { signal }, undefined, (event) =>
           this.onAssetDownload?.(event),
         ).catch(() => null)
     const supplied = new Set(
@@ -488,7 +523,7 @@ export abstract class BaseTexFmtEngine implements CompileEngine {
     const files: Array<{ format: number; filename: string; data: ArrayBuffer }> = []
     let next = 0
     const worker = async (): Promise<void> => {
-      while (next < preload.length) {
+      while (next < preload.length && !signal.aborted) {
         const entry = preload[next++]!
         if (supplied.has(`${entry.format}/${entry.name}`)) continue
         const buf = await fetchBuf(`${texliveUrl}pdftex/${entry.dir}/${entry.name}`)
@@ -497,6 +532,7 @@ export abstract class BaseTexFmtEngine implements CompileEngine {
     }
     await Promise.all([...Array.from({ length: Math.min(concurrency, preload.length) }, worker)])
     const bloom = await bloomP
+    signal.throwIfAborted()
     // Retain the bloom bytes so a later persist() stores them in the durable cache.
     if (bloom && this.durableCache) this.bloomBytes = bloom
     return { bloom, files, notFound, source: 'warmup-cache' }
@@ -513,7 +549,7 @@ export abstract class BaseTexFmtEngine implements CompileEngine {
       assets.source === 'persistent-cache' ? 'durable-negative' : 'warmup-negative',
     )
     // Copy each buffer: preloadTexlive TRANSFERS (detaches) it, but the same warm set is
-    // re-injected into a second worker (XeLaTeX's dvipdfmx via rehydrateExtraDriver), which
+    // re-injected into a second worker (XeLaTeX's dvipdfmx), which
     // would otherwise receive a 0-byte detached buffer. Mirrors WasmTexPdftexEngine.injectWarmupCache.
     for (const f of assets.files) {
       driver.preloadTexlive(f.format, f.filename, f.data.slice(0), assets.source)

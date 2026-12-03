@@ -30,6 +30,10 @@ try {
     ['ViewerLoadLifecycle', 'ViewerLoadLifecycle', null],
     ['LegacyViewerLoadFailure', 'ViewerLoadLifecycle', 'FailedLoadsReleased'],
     ['UnguardedViewerAdoption', 'ViewerLoadLifecycle', 'NoStaleAdoption'],
+    ['WorkerStartup', 'WorkerStartup', null],
+    ['LegacyStartupSignal', 'WorkerStartup', 'NoRetiredIO'],
+    ['LegacyStartupFailure', 'WorkerStartup', 'NoFailedIO'],
+    ['LegacyStartupCompletion', 'WorkerStartup', 'NoStaleSuccess'],
   ]
   for (const [config, module, counterexample] of models) {
     const result = spawnSync(process.env.JAVA ?? 'java', ['-XX:+UseParallelGC', '-cp', resolve(jar), 'tlc2.TLC',

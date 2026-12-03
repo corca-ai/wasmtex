@@ -20,6 +20,14 @@ breaking changes are called out under **Changed** with a ⚠️ marker.
   during asynchronous cache writes.
 - Settle terminated worker startups, ignore retired-worker events, wait for shared
   auxiliary initialization, and prevent disposed editors from starting new workers.
+- Preserve brace-protected quotes in bibliography values and entries after
+  comments or preambles containing unmatched parentheses.
+- Stop oversized speculative dependency streams at the per-file limit instead
+  of buffering the entire rejected response.
+- Cancel startup downloads when any owning worker fails, keep cancellation bound
+  to its initialization, and reject completed warmup after termination.
+- Reinstall retained XeLaTeX/LuaLaTeX formats after worker restart, and share
+  concurrent Unicode initialization through auxiliary-worker readiness.
 
 ### Changed
 

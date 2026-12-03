@@ -116,6 +116,40 @@ for (const boundary of ['document', 'page'] as const) {
   }
 }
 
+test('destruction between first-page measurement and adoption cannot revive the viewer', async ({ page }) => {
+  const document = await PDFDocument.create()
+  document.addPage([200, 100])
+  const input = Array.from(await document.save())
+  const result = await page.evaluate(async input => {
+    const { PdfViewer } = await import('/src/viewer/pdf-viewer.ts')
+    const pdfjs = await import('/e2e/fixtures/pdfjs.ts')
+    pdfjs.GlobalWorkerOptions.workerSrc = '/test-pdf.worker.mjs'
+    const probe = await pdfjs.getDocument({ data: Uint8Array.from(input) }).promise
+    const prototype = Object.getPrototypeOf(await probe.getPage(1))
+    const viewport = prototype.getViewport
+    const host = document.querySelector<HTMLElement>('#preview')!
+    const viewer = new PdfViewer(host)
+    let measured = false
+    prototype.getViewport = function (...args: unknown[]) {
+      const result = viewport.apply(this, args)
+      if (!measured) {
+        measured = true
+        queueMicrotask(() => viewer.destroy())
+      }
+      return result
+    }
+    try {
+      await viewer.render(Uint8Array.from(input))
+      return { measured, retained: viewer.getLastPdf() !== null, pages: host.querySelectorAll('canvas').length }
+    } finally {
+      prototype.getViewport = viewport
+      viewer.destroy()
+      await probe.destroy()
+    }
+  }, input)
+  expect(result).toEqual({ measured: true, retained: false, pages: 0 })
+})
+
 test('a delayed old PDF text index cannot replace the new document navigation', async ({ page }) => {
   const inputs = await Promise.all(['OLD_DOCUMENT_ALPHA', 'NEW_DOCUMENT_BETA'].map(async text => {
     const document = await PDFDocument.create()

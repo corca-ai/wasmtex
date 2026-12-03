@@ -20,12 +20,15 @@ export declare abstract class BaseWorkerEngine<TMsg = unknown> {
     onAssetDownload?: (event: AssetDownloadEvent) => void;
     private assetDownloadFailure;
     private rejectStartup;
+    private lifetime;
     protected assetDownloads: AssetDownloadSession;
     /** @internal One compiler owns the allowance across main and auxiliary engines. */
     setAssetDownloadSession(session: AssetDownloadSession): void;
     protected handleAssetDownloadMessage(data: unknown): boolean;
     constructor(enginePath: string, texliveUrl: string | null);
     getStatus(): EngineStatus;
+    /** @internal Capture after init() starts; cancellation remains bound to that worker. */
+    get lifecycleSignal(): AbortSignal;
     terminate(): void;
     protected waitForStartup(setup: (resolve: () => void, reject: (reason: Error) => void) => void): Promise<void>;
     protected assertCurrentWorker(worker: EngineWorker): void;
