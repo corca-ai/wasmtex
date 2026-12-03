@@ -54,7 +54,8 @@ breaking changes are called out under **Changed** with a ⚠️ marker.
 - Decode XML-escaped BCF citation keys and preserve literal ampersands in BBL
   entry identifiers while escaping displayed field text.
 - Avoid repeated suffix scans for malformed package declarations, backend-option
-  whitespace and unfinished BCF tags; retain balanced passed package options.
+  whitespace, unfinished BCF tags and bibliography backslash runs; retain
+  balanced passed package options.
 
 ### Added
 

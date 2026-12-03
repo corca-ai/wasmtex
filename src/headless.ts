@@ -1283,9 +1283,8 @@ export class WasmTexCompiler {
     result.telemetry ??= { diagnostics: buildDiagnostics(result.log) }
     result.telemetry.referencesSettled = canonicalReferencesSettled(result, referencesSettled)
 
-    // Parse metadata (aux/trace) once on the final, stabilized result — intermediate
-    // rerun passes only feed the rerun decision (log signature), not the project index,
-    // so reading/parsing the .aux each pass was redundant worker round-trips.
+    // Update project metadata once on the final result. Intermediate aux graphs
+    // establish rerun progress but never replace the host's completion index.
     ;(await this.operations.observe(this.updateMetadata(result))).resume()
     // Record the fully stabilized state (after any cross-reference reruns) as the baseline the
     // next incremental compile diffs against + seeds checkpoints from. The SyncTeX is the head

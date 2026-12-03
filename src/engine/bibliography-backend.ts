@@ -294,11 +294,14 @@ function dropUnbalancedBraces(value: string): string {
  *  Backslash commands / accents / math (`\LaTeX`, `\"o`, `$x^2$`) and balanced
  *  brace-delimited commands are preserved (biblatex-lite is a documented subset). */
 function safe(value: string, context: 'field' | 'key' = 'field'): string {
-  return dropUnbalancedBraces(value).replace(/(\\*)([&%#])/g, (match, bs: string, sp: string) => {
+  const balanced = dropUnbalancedBraces(value)
+  return balanced.replace(/[&%#]/g, (special: string, offset: number) => {
     // Entry/data-list identifiers are stored, not typeset. Escaping their '&'
     // changes the key and can break biblatex's later csname construction.
-    if (context === 'key' && sp === '&') return match
-    return bs.length % 2 === 0 ? `${bs}\\${sp}` : `${bs}${sp}`
+    if (context === 'key' && special === '&') return special
+    // Inspect each preceding backslash run only once. A greedy run in the
+    // search pattern repeatedly rescanned long runs without a following special.
+    return isEscaped(balanced, offset) ? special : `\\${special}`
   })
 }
 
