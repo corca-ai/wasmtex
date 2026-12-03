@@ -157,6 +157,9 @@ const editor = new WasmTex('#editor', '#preview', {
 await editor.init()
 ```
 
+The IndexedDB store closes its connection when another connection requests a
+version change or deletion, and forgets closed connections before its next use.
+
 It is safe to combine both: on init the engine rehydrates the durable cache and merges
 it with any caller-provided `warmupCache`. It silently no-ops where IndexedDB is
 unavailable (`isIndexedDbSupported()`). To wipe the active mirror namespace, call

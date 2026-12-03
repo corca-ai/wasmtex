@@ -464,7 +464,11 @@ new WasmTexCompiler({
 
 The worker returns a copied format only when it rebuilt the preamble; persistence
 runs off the compile response path. `clearCache()` clears both TeX Live assets and
-durable preamble snapshots.
+durable preamble snapshots. Within one preamble-cache instance, loads that update
+recency or remove corrupt entries share the save/clear queue. Clear invalidates
+pending dependency-hash preparation and waits for already-admitted operations, so
+those operations cannot restore cleared snapshots or their index. This does not
+provide a transaction across independent cache instances or browser tabs.
 
 The pdfTeX WASM build starts with a 64 MiB growable heap. The worker copies this
 heap for initialization restore, so keeping the initial allocation bounded avoids

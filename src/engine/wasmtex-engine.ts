@@ -1239,15 +1239,19 @@ export class WasmTexPdftexEngine extends BaseWorkerEngine<WorkerMessage> impleme
       ),
     ].sort()
     this.activePreambleDependencies = new Set(paths)
-    const task = Promise.all(
-      paths.map(async (path) => ({
-        path,
-        sha256: await preambleSha256(this.projectFiles.get(path)!),
-      })),
-    )
-      .then((projectDependencies) =>
-        cache.save({ key, workerHash, format, inputFiles, projectDependencies }),
-      )
+    const task = cache
+      .saveFrom(async () => ({
+        key,
+        workerHash,
+        format,
+        inputFiles,
+        projectDependencies: await Promise.all(
+          paths.map(async (path) => ({
+            path,
+            sha256: await preambleSha256(this.projectFiles.get(path)!),
+          })),
+        ),
+      }))
       .then(() => {
         this.loadedPreambleKey = key
         this.attemptedPreambleKey = key

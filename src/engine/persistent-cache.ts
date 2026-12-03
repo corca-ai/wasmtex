@@ -76,7 +76,20 @@ export class IndexedDbBinaryStore implements BinaryStore {
         const db = req.result
         if (!db.objectStoreNames.contains(this.storeName)) db.createObjectStore(this.storeName)
       }
-      req.onsuccess = () => resolve(req.result)
+      req.onsuccess = () => {
+        const db = req.result
+        const forget = () => {
+          if (this.dbPromise === p) this.dbPromise = null
+        }
+        // Cooperate with deletion/upgrades in another connection. A closed
+        // database must not remain the memoized target of future transactions.
+        db.onversionchange = () => {
+          db.close()
+          forget()
+        }
+        db.onclose = forget
+        resolve(db)
+      }
       req.onerror = () => reject(req.error)
     })
     this.dbPromise = p

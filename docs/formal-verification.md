@@ -34,6 +34,16 @@ retaining `Aa` in a preview after an edit to the colliding string `BB`.
 
 ## Lifecycle model
 
+[`PreambleCache.tla`](../verification/checkpoints/PreambleCache.tla) checks one
+cache instance with a save/load, asynchronous dependency preparation and a later
+clear. Serial admission prevents an earlier write or recency update from restoring
+cleared data; a generation fence rejects preparation that finishes after clear.
+Both legacy configurations must violate `ClearIsFinal`. Fairness assumes storage
+operations finish. The [cache ordering tests](../src/engine/preamble-cache-lifecycle.test.ts)
+and [engine hashing regression](../src/engine/wasmtex-engine.test.ts) exercise these
+boundaries with real cache code. The model does not prove IndexedDB transactions,
+cross-instance coordination or durability after browser/process termination.
+
 [`WorkerStartup.tla`](../verification/checkpoints/WorkerStartup.tla) separates
 worker readiness, asset preparation and final startup completion across two
 initializations. It checks that retired or failed workers leave no active asset

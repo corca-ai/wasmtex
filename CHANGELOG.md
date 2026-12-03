@@ -13,7 +13,8 @@ breaking changes are called out under **Changed** with a ⚠️ marker.
 
 ### Fixed
 
-- Ignore commented document markers when selecting a TeX engine automatically.
+- Ignore commented document markers, escaped magic-comment percent signs and
+  body commands after whitespace-separated document markers during engine selection.
 - Keep duplicate file-change subscriptions independently owned and safely disposable.
 - Release failed PDF loading tasks while preserving the previous preview and recovery.
 - Key backend caches by the request's JSON representation and honor cancellation
@@ -37,6 +38,11 @@ breaking changes are called out under **Changed** with a ⚠️ marker.
 - Index project package/class sources and upper-case bibliography extensions;
   keep macro parameterized includes out of literal missing-file diagnostics and
   preserve section context after active-tilde definitions.
+
+- Serialize preamble-cache loads, saves and clears; invalidate pending dependency
+  hashing so earlier work cannot restore cleared formats or metadata.
+- Close IndexedDB connections on version changes and reopen after closure, allowing
+  database deletion and subsequent cache use without a stale connection.
 
 ### Added
 

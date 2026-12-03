@@ -31,15 +31,20 @@ export declare class PreambleSnapshotCache {
     private readonly store;
     private readonly maxBytes;
     private readonly now;
-    private writeChain;
+    private operationChain;
+    private generation;
     constructor(options?: PreambleSnapshotCacheOptions);
     private indexKey;
     private metaKey;
     private formatKey;
     private readIndex;
     private writeIndex;
+    private enqueue;
     load(key: string): Promise<DurablePreambleSnapshot | null>;
+    private doLoad;
     save(snapshot: DurablePreambleSnapshot): Promise<void>;
+    /** Reject persistence prepared before clear(), including asynchronous dependency hashes. */
+    saveFrom(read: () => Promise<DurablePreambleSnapshot>): Promise<void>;
     private doSave;
     private evict;
     private delete;
