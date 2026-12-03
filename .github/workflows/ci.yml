@@ -57,13 +57,15 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Prove prefix equivalence and compare the built implementation
         run: node scripts/check-checkpoint-proof.mjs
-      - name: Check lifecycle invariants and known counterexamples
+      - name: Check lifecycle invariants, conformance and known counterexamples
         env:
           TLA2TOOLS_JAR: ${{ runner.temp }}/tla2tools.jar
         run: |
           curl -fsSL https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar -o "$TLA2TOOLS_JAR"
           echo "71c10e61d3ffe3b55549a9915142f5e2da106449d83119ee5418524ac719aae7  $TLA2TOOLS_JAR" | sha256sum --check
           node scripts/check-checkpoint-models.mjs
+          node scripts/check-rerun-contract.mjs
+          node scripts/check-rerun-mutations.mjs
 
   heap-growth-qualification:
     if: github.event_name == 'workflow_dispatch' && inputs.heap_growth

@@ -189,6 +189,47 @@ premature stop and require the first compile to settle. This does not prove
 that observed files describe every package's state, nor that the engine itself
 terminates or reaches mathematically settled references.
 
+### Rerun implementation conformance
+
+The convergence model and [`RerunContract.tla`](../verification/checkpoints/RerunContract.tla)
+share the transition operators in [`RerunPolicy.tla`](../verification/checkpoints/RerunPolicy.tla).
+The contract model adds explicit reset and reuse after convergence, no-progress
+and the limit. TLC checks safety for limits 0, 1, 3 and the default 5, then its
+pinned JSON serializer exports the transition table. The
+[`contract gate`](../scripts/check-rerun-contract.mjs) compares a fresh export
+with the committed [test oracle](../verification/rerun-contract.json); it fails
+on drift. Model source hashes also prevent ordinary unit tests from silently
+using an oracle generated from an older model. Regenerate with `--write` only
+when intentionally changing the contract, and review the model and generated
+diff together.
+
+The [conformance runner](../scripts/lib/rerun-conformance.mjs) reaches all 67
+controller states across these limits and checks their 1,943 transitions through
+public `decide`/`reset` calls. Each transition also receives generated follow-up
+sequences that distinguish observable model states. This detects an update that
+returns the right immediate answer but retains the wrong count or evidence.
+The normal unit suite needs neither Java nor Lean; the proof CI job regenerates
+the oracle and replays it against both source and the committed SDK bundle.
+The three maintained unit contracts cover log recognition, state transitions and
+exact evidence. Native bibliography and annual browser checks remain separate.
+
+The [mutation gate](../scripts/check-rerun-mutations.mjs) requires rejection of
+15 semantic faults, including omitted reset/clean state updates, incomplete
+evidence reuse, ignored auxiliary changes, a wrong default limit and the old
+colliding fingerprint. Every mutant must load successfully and fail conformance;
+syntax failures do not count. Failures print a short replayable input sequence.
+These mutations test the verification machinery; they never modify repository
+or published runtime files.
+
+This is a finite conformance suite, not an unbounded equivalence proof: arbitrary
+hidden implementation state, other limits, string values outside the model and
+the completeness of compiler-supplied evidence remain outside its scope. The
+one-episode convergence model still checks termination under its stated fairness
+assumption. Arbitrary repeated resets cannot satisfy that termination property,
+so the reusable-session model checks safety separately. Counts of named tests
+measure maintenance surface, not how many generated executions occur or how
+fast the complete test suite runs.
+
 The annual [`state-source-evidence`](../e2e/state-source-evidence.spec.ts) browser
 test uses the built SDK and real engines. It checks preamble edits, persistent
 restore, format checkpoint reuse after a head edit, and an `Aa` → `BB` → `CC`
@@ -288,6 +329,8 @@ npm run check:heap-prefix
 npm run check:checkpoint-scan
 node scripts/check-checkpoint-proof.mjs
 TLA2TOOLS_JAR=/path/to/tla2tools.jar node scripts/check-checkpoint-models.mjs
+TLA2TOOLS_JAR=/path/to/tla2tools.jar node scripts/check-rerun-contract.mjs
+node scripts/check-rerun-mutations.mjs
 npx vitest run src/engine/heap-checkpoints.test.ts
 TEXLIVE_VERSION=2026 npx playwright test checkpoint-source-proof --workers=1
 node --expose-gc scripts/bench-checkpoint-validation.mjs

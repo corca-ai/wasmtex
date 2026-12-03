@@ -74,6 +74,14 @@ the current paint generation before and after each indexing boundary.
 
 ## Priority decisions from quality tracking
 
+The [rerun contract](formal-verification.md#rerun-implementation-conformance)
+connects a fresh TLC transition oracle to source and built-SDK calls, including
+reset/reuse and state-distinguishing follow-up sequences. Its required mutation
+gate rejects deliberately broken state updates and comparisons. The generated
+finite suite replaces overlapping hand-maintained controller examples; it does
+not replace log recognition, evidence preservation, real compiler integration
+or annual output tests. See the formal guide for model bounds and commands.
+
 The annual `state-source-evidence.spec.ts` browser gate exercises three actual
 hash-collision failures: preamble reuse, format checkpoint reuse after a head
 edit, and premature reference convergence. It also checks persistent preamble
