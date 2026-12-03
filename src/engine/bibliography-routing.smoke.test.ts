@@ -33,7 +33,19 @@ describe.runIf(RUN)('native bibliography routing and lite output', () => {
         ['numeric', 'none', ['b', 'a']],
         ['authoryear', 'nty', ['a', 'b']],
         ['authoryear', '', ['a', 'b']],
+        ['numeric', 'nty', ['a&b<c>', 'b']],
       ] as const) {
+        const [alpha, beta] = [...keys].sort()
+        compiler.setFile(
+          'main.tex',
+          String.raw`\documentclass{custom}
+\begin{document}Cite \cite{${beta},${alpha}}.\printbibliography\end{document}`,
+        )
+        compiler.setFile(
+          'REFS.BIB',
+          `@book{${alpha},author={Alpha, Alice},title={First Title},year={2025}}
+@book{${beta},author={Beta, Bob},title={Second Title},year={2026}}`,
+        )
         compiler.setFile(
           'custom.cls',
           String.raw`\ProvidesClass{custom}\LoadClass{article}
@@ -49,7 +61,7 @@ describe.runIf(RUN)('native bibliography routing and lite output', () => {
         ).toEqual([])
         expect(result.log).not.toMatch(/Citation .+ undefined|Empty bibliography/)
         expect(
-          [...result.log.matchAll(/WASMTEX-BIB-KEY:([ab])/g)].map((match) => match[1]),
+          [...result.log.matchAll(/WASMTEX-BIB-KEY:([^\r\n]+)/g)].map((match) => match[1]),
         ).toEqual(keys)
       }
     } finally {

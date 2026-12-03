@@ -51,7 +51,8 @@ Routing follows the engine's current auxiliary protocol, including biblatex
 loaded by a class or package. A retained `.bcf` alone cannot select Biber after
 switching to BibTeX. Source detection helpers remain hints:
 `latexPackageOptions(source, name)` reads literal `usepackage`/`RequirePackage`
-options and preceding `PassOptionsToPackage` declarations in load order;
+options and preceding `PassOptionsToPackage` declarations in load order,
+including balanced option values;
 `isBiberAuxiliary(aux)` recognizes Biber output and rejects a BibTeX `bibdata`
 declaration. These helpers do not execute TeX conditionals or macro expansion.
 
@@ -75,7 +76,8 @@ matches `preferredId`, else the first supplied backend, else the bundled
 
 ## Supported subset (biblatex-lite)
 
-- Entry filtering to cited keys (`\cite`/`\nocite` order).
+- Entry filtering to cited keys (`\cite`/`\nocite` order), decoding BCF XML
+  entities before matching the literal bibliography key.
 - Sorting: `nty` (name/title/year) or `none` (cite order).
 - Core fields: author (parsed into `family`/`given` name parts), title, year,
   journal.

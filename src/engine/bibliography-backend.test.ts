@@ -28,6 +28,7 @@ describe('detectBibliographyMode', () => {
     '\\RequirePackage [backend=bibtex] {biblatex}',
     '\\usepackage\n[backend={bibtex}]\n{other,biblatex}',
     '\\PassOptionsToPackage{backend=bibtex}{other,biblatex}\n\\RequirePackage{biblatex}',
+    '\\PassOptionsToPackage{backend={bibtex}}{biblatex}\n\\RequirePackage{biblatex}',
   ])('detects the package and effective backend in %s', (source) => {
     expect(detectBibliographyMode(source)).toBe('biblatex')
     expect(detectBiblatexBackend(source)).toBe('bibtex')
@@ -120,6 +121,27 @@ describe('parseBcfCitedKeys', () => {
   it('passes through a * key (\\nocite{*}) for the caller to expand', () => {
     expect(parseBcfCitedKeys('<bcf:citekey order="1">*</bcf:citekey>')).toEqual(['*'])
   })
+  it('does not consume another element as attributes of an unfinished cite-key tag', () => {
+    expect(parseBcfCitedKeys('<bcf:citekey junk <bcf:other>fake</bcf:citekey>')).toEqual([])
+  })
+  it('decodes XML entities in citation keys', () => {
+    const bcf = [
+      'alpha&amp;beta',
+      'alpha&lt;beta',
+      'alpha&gt;beta',
+      'alpha&#38;beta',
+      'alpha&#x26;beta',
+    ]
+      .map((key) => `<bcf:citekey>${key}</bcf:citekey>`)
+      .join('')
+    expect(parseBcfCitedKeys(bcf)).toEqual([
+      'alpha&beta',
+      'alpha<beta',
+      'alpha>beta',
+      'alpha&beta',
+      'alpha&beta',
+    ])
+  })
 })
 
 // The composition `maybeRunBiblatex` inlines for its client fallback: cited keys from the
@@ -184,6 +206,15 @@ describe('generateBiblatexBbl', () => {
     expect(bbl).toContain('\\field{year}{1984}')
     expect(bbl).toContain('family={Knuth}')
     expect(bbl).toContain('given={Donald}')
+  })
+
+  it('preserves an ampersand in the entry identity while escaping it in displayed fields', () => {
+    const bbl = generateBiblatexBbl({
+      entries: [entry({ key: 'a&b', title: 'A & B' })],
+      citedKeys: ['a&b'],
+    })
+    expect(bbl).toContain('\\entry{a&b}{article}')
+    expect(bbl).toContain('\\field{title}{A \\& B}')
   })
 
   it('sorts by name/title/year (nty) by default', () => {

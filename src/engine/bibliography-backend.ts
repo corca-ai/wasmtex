@@ -9,22 +9,68 @@
  * subset, and a high-fidelity Biber backend can be slotted in later (see the
  * decision spike in `docs/bibliography.md`).
  */
+
+import { readBalancedGroup } from '../lsp/balanced-group'
+import { type GroupEndIndex, indexGroupEnds } from '../lsp/group-index'
 import type { BibEntry } from '../lsp/types'
 import { type BackendRegistry, BIBTEX_STAGE } from './backend-registry'
 import { stripTexComments } from './tex-comments'
 
 export type BibliographyMode = 'biblatex' | 'bibtex' | 'none'
 
+function skipSpace(source: string, start: number): number {
+  while (/\s/.test(source[start] ?? '')) start++
+  return start
+}
+
+function packageDeclaration(
+  source: string,
+  start: number,
+  pending: boolean,
+  endAt: (start: number) => number | undefined,
+) {
+  let cursor = skipSpace(source, start)
+  const optionStart = cursor
+  let optionEnd: number | undefined
+  if (source[cursor] === (pending ? '{' : '[')) {
+    optionEnd = endAt(cursor)
+    if (optionEnd === undefined) return null
+    cursor = skipSpace(source, optionEnd + 1)
+  } else if (pending) return null
+  if (source[cursor] !== '{') return null
+  const end = endAt(cursor)
+  if (end === undefined) return null
+  return {
+    options: optionEnd === undefined ? '' : source.slice(optionStart + 1, optionEnd),
+    names: source.slice(cursor + 1, end),
+    end: end + 1,
+  }
+}
+
 /** Read literal package options and preceding PassOptionsToPackage, preserving load order. */
 export function latexPackageOptions(source: string, packageName: string): string | null {
+  const code = stripTexComments(source)
+  let ends: GroupEndIndex | null = null
+  const endAt = (start: number) => {
+    if (ends) return ends.get(start)
+    const group = readBalancedGroup(code, start)
+    return group.closed ? group.contentEnd : undefined
+  }
   const pending: string[] = []
-  const declarations =
-    /\\(?:usepackage|RequirePackage)\s*(?:\[([^\]]*)\]\s*)?\{([^}]*)\}|\\PassOptionsToPackage\s*\{([^}]*)\}\s*\{([^}]*)\}/g
-  for (const match of stripTexComments(source).matchAll(declarations)) {
-    const names = match[2] ?? match[4]!
-    if (!names.split(',').some((name) => name.trim() === packageName)) continue
-    if (match[4] !== undefined) pending.push(match[3]!)
-    else return [...pending, match[1] ?? ''].join(',')
+  const commands = /\\(usepackage|RequirePackage|PassOptionsToPackage)\b/g
+  for (let match = commands.exec(code); match; match = commands.exec(code)) {
+    const passesOptions = match[1] === 'PassOptionsToPackage'
+    const declaration = packageDeclaration(code, commands.lastIndex, passesOptions, endAt)
+    if (!declaration) {
+      // One malformed declaration can scan the suffix. Index recovery once so
+      // later partial commands never repeat that scan; valid declarations stay cheap.
+      ends ??= indexGroupEnds(code)
+      continue
+    }
+    commands.lastIndex = declaration.end
+    if (!declaration.names.split(',').some((name) => name.trim() === packageName)) continue
+    if (passesOptions) pending.push(declaration.options)
+    else return [...pending, declaration.options].join(',')
   }
   return null
 }
@@ -107,11 +153,15 @@ export async function runRemoteBibliography(
 
 /** Parse the `backend=...` option of `\usepackage[...]{biblatex}` (default `biber`). */
 export function detectBiblatexBackend(source: string): 'biber' | 'bibtex' {
-  return /(?:^|,)\s*backend\s*=\s*\{?\s*bibtex\s*\}?\s*(?:,|$)/.test(
-    latexPackageOptions(source, 'biblatex') ?? '',
-  )
-    ? 'bibtex'
-    : 'biber'
+  const options = latexPackageOptions(source, 'biblatex') ?? ''
+  const bibtex = options.split(',').some((option) => {
+    const equals = option.indexOf('=')
+    if (equals < 0 || option.slice(0, equals).trim() !== 'backend') return false
+    let value = option.slice(equals + 1).trim()
+    if (value.startsWith('{') && value.endsWith('}')) value = value.slice(1, -1).trim()
+    return value === 'bibtex'
+  })
+  return bibtex ? 'bibtex' : 'biber'
 }
 
 /** Map the biblatex `sorting=` option to the lite backend's supported schemes: `none` (cite
@@ -130,9 +180,36 @@ export function detectBiblatexSort(source: string): 'nty' | 'none' {
  * entry. Duplicate-key de-duplication is left to {@link generateBiblatexBbl}.
  */
 export function parseBcfCitedKeys(bcf: string): string[] {
-  return [...bcf.matchAll(/<bcf:citekey\b[^>]*>([^<]*)<\/bcf:citekey>/g)]
-    .map((m) => m[1]!.trim())
+  return [...bcf.matchAll(/<bcf:citekey\b[^<>]*>([^<]*)<\/bcf:citekey>/g)]
+    .map((m) => decodeXmlText(m[1]!).trim())
     .filter(Boolean)
+}
+
+const XML_ENTITIES = new Map([
+  ['amp', '&'],
+  ['lt', '<'],
+  ['gt', '>'],
+  ['quot', '"'],
+  ['apos', "'"],
+])
+
+/** BCF text/attributes are XML-escaped; decoded identifiers must match .bib keys. */
+function decodeXmlText(text: string): string {
+  return text.replace(
+    /&(?:#x([\da-fA-F]+)|#(\d+)|(amp|lt|gt|quot|apos));/g,
+    (
+      encoded: string,
+      hex: string | undefined,
+      decimal: string | undefined,
+      name: string | undefined,
+    ) => {
+      if (name) return XML_ENTITIES.get(name) ?? encoded
+      const value = Number.parseInt(hex ?? decimal!, hex ? 16 : 10)
+      return value > 0 && value <= 0x10ffff && !(value >= 0xd800 && value <= 0xdfff)
+        ? String.fromCodePoint(value)
+        : encoded
+    },
+  )
 }
 
 export interface BblInput {
@@ -216,10 +293,13 @@ function dropUnbalancedBraces(value: string): string {
  *  user's `\&` is left intact but a `\\&` (escaped backslash + live `&`) IS escaped.
  *  Backslash commands / accents / math (`\LaTeX`, `\"o`, `$x^2$`) and balanced
  *  brace-delimited commands are preserved (biblatex-lite is a documented subset). */
-function safe(value: string): string {
-  return dropUnbalancedBraces(value).replace(/(\\*)([&%#])/g, (_m, bs: string, sp: string) =>
-    bs.length % 2 === 0 ? `${bs}\\${sp}` : `${bs}${sp}`,
-  )
+function safe(value: string, context: 'field' | 'key' = 'field'): string {
+  return dropUnbalancedBraces(value).replace(/(\\*)([&%#])/g, (match, bs: string, sp: string) => {
+    // Entry/data-list identifiers are stored, not typeset. Escaping their '&'
+    // changes the key and can break biblatex's later csname construction.
+    if (context === 'key' && sp === '&') return match
+    return bs.length % 2 === 0 ? `${bs}\\${sp}` : `${bs}${sp}`
+  })
 }
 
 function nameField(raw: string): string {
@@ -231,7 +311,7 @@ function nameField(raw: string): string {
 }
 
 function entryBlock(entry: BibEntry): string {
-  const lines = [`\\entry{${safe(entry.key)}}{${safe(entry.type)}}{}{}`]
+  const lines = [`\\entry{${safe(entry.key, 'key')}}{${safe(entry.type)}}{}{}`]
   if (entry.author) lines.push(nameField(entry.author), '  \\field{labelnamesource}{author}')
   if (entry.title) lines.push('  \\field{labeltitlesource}{title}')
   if (entry.year) lines.push('  \\field{labeldatesource}{year}')
@@ -246,13 +326,13 @@ function entryBlock(entry: BibEntry): string {
 
 /** Keep the engine's data-list identity even when a style's sort falls back to nty. */
 function defaultDataList(input: BblInput): { name: string; sort: 'nty' | 'none' } {
-  for (const match of (input.bcf ?? '').matchAll(/<bcf:datalist\b([^>]*)>/g)) {
+  for (const match of (input.bcf ?? '').matchAll(/<bcf:datalist\b([^<>]*)>/g)) {
     const attributes = match[1]!
     if (!/\bsection="0"/.test(attributes) || !/\btype="entry"/.test(attributes)) continue
     const name = attributes.match(/\bname="([^"]+)"/)?.[1]
     if (!name) continue
     const sort = /\bsortingtemplatename="none"/.test(attributes) ? 'none' : 'nty'
-    return { name, sort }
+    return { name: decodeXmlText(name), sort }
   }
   const sort = input.sort ?? 'nty'
   return { name: `${sort}/global//global/global/global`, sort }
@@ -286,7 +366,7 @@ export function generateBiblatexBbl(input: BblInput): string {
     '% $ biblatex auxiliary file $',
     '% $ biblatex bbl format version 3.3 $',
     '\\refsection{0}',
-    `\\datalist[entry]{${safe(datalist.name)}}`,
+    `\\datalist[entry]{${safe(datalist.name, 'key')}}`,
     body,
     '\\enddatalist',
     '\\endrefsection',

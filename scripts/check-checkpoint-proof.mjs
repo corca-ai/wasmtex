@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { HeapCheckpointCompiler } from '../lib/engine/heap-checkpoints.js'
+import { stripTexComments } from '../lib/engine/tex-comments.js'
 const folder = fileURLToPath(new URL('../verification/checkpoints/', import.meta.url))
 const build = mkdtempSync(join(tmpdir(), 'wasmtex-lean-'))
 const lean = process.env.LEAN ?? 'lean'
@@ -43,6 +44,16 @@ try {
   const scanProof = run(['CheckpointScan.lean'])
   process.stdout.write(scanProof)
   kernelProof(scanProof)
+  const commentProof = run(['-o', join(build, 'TexComments.olean'), 'TexComments.lean'])
+  process.stdout.write(commentProof)
+  kernelProof(commentProof)
+  const comments = JSON.parse(run(['--run', 'TexCommentsBridge.lean']))
+  assert.equal(comments.length, 7381)
+  for (const row of comments) {
+    const input = String.fromCharCode(...row.input)
+    assert.equal(stripTexComments(input), String.fromCharCode(...row.output), JSON.stringify(row))
+  }
+  console.log(`Lean comment reference agrees with the built SDK on ${comments.length} UTF-16 cases`)
   const vectors = JSON.parse(run(['--run', 'Bridge.lean']))
   assert.ok(vectors.length > 1000)
   const engine = { supportsHeapCheckpoints: true, dropHeapCheckpoints: async () => {} }

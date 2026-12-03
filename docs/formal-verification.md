@@ -32,6 +32,23 @@ tests additionally cover generated edits, collisions, input removal, cloned
 proofs and delayed completion. The browser regression demonstrates the old SDK
 retaining `Aa` in a preview after an edit to the colliding string `BB`.
 
+## Comment scanning
+
+[`TexComments.lean`](../verification/checkpoints/TexComments.lean) defines comment
+and backslash-parity states over UTF-16 code units. It proves that a single forward
+scan with an output accumulator emits the same sequence as the declarative
+keep/drop reference for every input. The proof gate checks 7,381 generated cases
+against the built TypeScript implementation, including CR/LF, Unicode line
+separators and surrogate code units. The state-machine theorem does not verify
+the JavaScript engine or the implementation's cursor/chunk operations.
+
+The implementation preserves the no-percent fast path and scans comment runs
+without a backtracking regular expression. Package declarations read balanced
+arguments directly; after malformed input, one shared group-end index prevents
+repeated suffix scans. BCF tag attribute scans stop at either angle bracket.
+These parser bounds are established by their scan structure and measured input
+growth, not by the comment-state theorem.
+
 ## Lifecycle model
 
 [`PreambleCache.tla`](../verification/checkpoints/PreambleCache.tla) checks one

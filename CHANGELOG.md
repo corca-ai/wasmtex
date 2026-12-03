@@ -46,12 +46,19 @@ breaking changes are called out under **Changed** with a ⚠️ marker.
 - Close IndexedDB connections on version changes and reopen after closure, allowing
   database deletion and subsequent cache use without a stale connection.
 
+- Decode XML-escaped BCF citation keys and preserve literal ampersands in BBL
+  entry identifiers while escaping displayed field text.
+- Avoid repeated suffix scans for malformed package declarations, backend-option
+  whitespace and unfinished BCF tags; retain balanced passed package options.
+
 ### Added
 
 - Export literal package-option and Biber auxiliary-protocol readers for hosts.
 
 ### Changed
 
+- Scan comments in one forward pass, with Lean-checked reference equivalence and
+  a UTF-16 implementation corpus.
 - Check failed PDF load ownership and the final adoption boundary with bounded
   TLA+ models and real PDF.js failure/recovery regressions.
 

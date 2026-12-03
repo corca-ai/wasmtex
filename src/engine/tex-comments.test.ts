@@ -20,4 +20,15 @@ describe('stripTexComments', () => {
   it('is per-line (multiline flag)', () => {
     expect(stripTexComments('keep1 % drop\nkeep2 % drop2')).toBe('keep1 \nkeep2 ')
   })
+
+  it.each([
+    '\n',
+    '\r',
+    '\r\n',
+    '\u2028',
+    '\u2029',
+  ])('preserves the line terminator %j after adjacent comments and escaped percents', (newline) => {
+    const source = `A\\% kept % hidden${newline}% hidden${newline}B`
+    expect(stripTexComments(source)).toBe(`A\\% kept ${newline}${newline}B`)
+  })
 })
