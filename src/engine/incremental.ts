@@ -142,17 +142,32 @@ function argumentEnd(prefix: string, start: number): number {
   return -1
 }
 
+// Commit to each run of whitespace or whole comment before looking
+// for an opener. A line of percent signs must be consumed only once.
+function skipArgumentGap(prefix: string, offset: number): number {
+  const gap = /\s+|%[^\r\n]*/y
+  let starred = false
+  for (;;) {
+    gap.lastIndex = offset
+    if (gap.test(prefix)) offset = gap.lastIndex
+    else if (!starred && prefix[offset] === '*') {
+      starred = true
+      offset++
+    } else return offset
+  }
+}
+
 function inSensitiveArgument(prefix: string): boolean {
   if (!prefix.includes('\\')) return false
   const command = new RegExp(LABEL_SENSITIVE_RE.source, 'g')
-  const group = /(?:\s|%[^\r\n]*)*(?:\*\s*)?[[{]/y
   for (let m = command.exec(prefix); m; m = command.exec(prefix)) {
-    group.lastIndex = command.lastIndex
-    while (group.test(prefix)) {
-      const end = argumentEnd(prefix, group.lastIndex - 1)
+    for (;;) {
+      command.lastIndex = skipArgumentGap(prefix, command.lastIndex)
+      const token = prefix[command.lastIndex]
+      if (token !== '[' && token !== '{') break
+      const end = argumentEnd(prefix, command.lastIndex)
       if (end < 0) return true
       command.lastIndex = end
-      group.lastIndex = end
     }
   }
   return false

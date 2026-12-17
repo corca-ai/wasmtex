@@ -59,6 +59,13 @@ beforeEach(() => {
 })
 
 describe('editTouchesLabels', () => {
+  it('consumes long comments once between a command and its arguments', () => {
+    const prefix = '\\section' + '%'.repeat(100_000) + '\n'
+    expect(editTouchesLabels(prefix + 'plain text', prefix + 'plain words')).toBe(false)
+    const title = prefix + '*% note\n{Part '
+    expect(editTouchesLabels(title + 'A}', title + 'B}')).toBe(true)
+  })
+
   it('detects a label/ref command added in the middle of the text', () => {
     expect(editTouchesLabels('a b c', 'a \\ref{x} b c')).toBe(true)
     expect(editTouchesLabels('a b c', 'a \\label{x} b c')).toBe(true)
