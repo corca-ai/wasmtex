@@ -317,6 +317,56 @@ describe('HeapCheckpointCompiler', () => {
     expect(arms.map((arm) => arm.line)).toEqual([lineOfOffset(source, offset), 3])
   })
 
+  it('prepares the edited chapter and spread-out fallback lines in a large book', () => {
+    const names = Array.from({ length: 24 }, (_, i) => `chapter${i}`)
+    const source = PRE + names.map((name) => `\\input{${name}}`).join('\n')
+    const engine = Object.assign(new FakeEngine(), { supportsSharedCheckpoints: true })
+    const hc = new HeapCheckpointCompiler(engine, { minHeadBytes: 0, maxCheckpoints: 32 })
+    const offset = source.indexOf('{chapter5}')
+    const hint = { path: 'chapter5.tex', offset: 1 }
+    const inputs = new Map([[hint.path, 'text']])
+    const lines = hc.armsForFullCompile(source, inputs, offset, hint).map((arm) => arm.line)
+    expect(lines[0]).toBe(8)
+    expect(lines).toContain(3)
+    expect(lines.length).toBeLessThanOrEqual(5)
+    expect(lines.some((line) => line >= 21)).toBe(true)
+    expect(hc.armsForFullCompile(source, inputs, offset)).toHaveLength(24)
+  })
+
+  it('prepares a return to the last distinct chapter after editing earlier text', () => {
+    const names = Array.from({ length: 24 }, (_, i) => `part${i}.tex`)
+    const source = PRE + names.map((name) => `\\input{${name}}`).join('\n')
+    const engine = Object.assign(new FakeEngine(), { supportsSharedCheckpoints: true })
+    const hc = new HeapCheckpointCompiler(engine, { minHeadBytes: 0, maxCheckpoints: 32 })
+    const inputs = new Map(names.map((name) => [name, 'text']))
+    const plan = (path: string) =>
+      hc
+        .armsForFullCompile(source, inputs, source.indexOf(path), { path, offset: 1 })
+        .map((arm) => arm.line)
+    plan('part23.tex')
+    expect(plan('part5.tex')).toContain(26)
+    expect(plan('part5.tex')).toContain(26)
+    expect(plan('part3.tex')).not.toContain(26)
+    expect(plan('part3.tex')).toContain(8)
+    hc.reset()
+    expect(plan('part3.tex')).not.toContain(8)
+  })
+
+  it('infers one changed input without guessing when multiple chapters change', () => {
+    const names = Array.from({ length: 12 }, (_, i) => `part${i}.tex`)
+    const source = PRE + names.map((name) => `\\input{${name}}`).join('\n')
+    const engine = Object.assign(new FakeEngine(), { supportsSharedCheckpoints: true })
+    const hc = new HeapCheckpointCompiler(engine, { minHeadBytes: 0, maxCheckpoints: 32 })
+    const inputs = new Map(names.map((name) => [name, 'text']))
+    hc.noteFull(source, inputs, checkpointResult([]))
+    inputs.set('part4.tex', 'new')
+    const arms = hc.armsForFullCompile(source, inputs)
+    expect(arms[0]?.line).toBe(7)
+    expect(arms.length).toBeLessThanOrEqual(5)
+    inputs.set('part8.tex', 'changed')
+    expect(hc.armsForFullCompile(source, inputs)).toHaveLength(12)
+  })
+
   it('keeps the requested region alone when body-start retention is not allowed', () => {
     const engine = Object.assign(new FakeEngine(), { supportsSharedCheckpoints: true })
     for (const options of [

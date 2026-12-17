@@ -31,6 +31,7 @@ import {
   sameBibliographyInput,
 } from './engine/bibliography-inputs'
 import { BibtexEngine } from './engine/bibtex-engine'
+import { includePositions } from './engine/checkpoint-boundaries'
 import {
   type CompileEngine,
   createCompileEngine,
@@ -1420,7 +1421,7 @@ export class WasmTexCompiler {
     if (!heap || !engine || !(engine instanceof WasmTexPdftexEngine)) return false
     const mainOffset = this.heapPreparationOffset(path, offset)
     if (mainOffset === undefined) return false
-    const arms = heap.armsForFullCompile(source, files, mainOffset)
+    const arms = heap.armsForFullCompile(source, files, mainOffset, { path, offset })
     if (arms.length === 0) return false
     const result = (await this.operations.observe(engine.compile({ checkpoints: arms }))).resume()
     heap.noteFull(source, files, result)
@@ -1432,7 +1433,11 @@ export class WasmTexCompiler {
     if (typeof content !== 'string' || !path.toLowerCase().endsWith('.tex')) return undefined
     if (!Number.isSafeInteger(offset) || offset < 0 || offset > content.length) return undefined
     if (path === this.mainFile) return offset
-    const at = this.mainSource().indexOf(`{${path.replace(/\.tex$/, '')}}`)
+    const source = this.mainSource()
+    const name = path.replace(/\.tex$/, '')
+    const position = includePositions(source).get(name)
+    if (position !== undefined) return position
+    const at = source.indexOf(`{${name}}`)
     return at < 0 ? undefined : at
   }
 

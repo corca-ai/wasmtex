@@ -661,6 +661,18 @@ remain outside this bound. Prefix validity uses observed native filesystem reads
 rather than a recorder that may still have buffered writes. The SDK owns source
 validation and drops proofs for worker-evicted IDs.
 
+For workers supporting both shared and line checkpoints, a zero head floor
+and multiple slots allow a smaller plan when more than four standalone chapter
+commands exist. A cursor in a known chapter or a single changed chapter with
+an unchanged main file identifies the focus. The SDK requests the focused
+chapter, body start and up to three other lines at intervals of one quarter
+of the chapter count rounded up. When an earlier edit invalidates the last
+distinct later chapter, the plan also targets that line for a return trip.
+The SDK remembers only two offsets for this purpose. A file-local cursor can request a
+paragraph checkpoint. Existing valid lines, worker capabilities and budgets
+determine which captures actually occur. A later jump may need to replay
+more chapters. The same prefix and input checks apply to every restore.
+
 The SIMD page scanner skips zero gaps and suffixes without changing captured
 bytes, ordering or the exact comparison used to share a retained block. Reset
 leaves already-zero pages untouched; dirty pages are cleared before restoring

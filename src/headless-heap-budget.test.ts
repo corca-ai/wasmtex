@@ -6,7 +6,7 @@ import { WasmTexCompiler } from './headless'
 
 afterEach(() => vi.restoreAllMocks())
 
-it('can retain page-break preparation without admitting heap checkpoints', async () => {
+function stubHeapEngine() {
   const engine = new WasmTexPdftexEngine()
   const create = vi.spyOn(factory, 'createCompileEngine').mockReturnValue(engine)
   vi.spyOn(engine, 'init').mockResolvedValue()
@@ -15,6 +15,11 @@ it('can retain page-break preparation without admitting heap checkpoints', async
   vi.spyOn(engine, 'setMainFile').mockImplementation(() => {})
   vi.spyOn(engine, 'terminate').mockImplementation(() => {})
   vi.spyOn(engine, 'supportsHeapCheckpoints', 'get').mockReturnValue(true)
+  return { create, engine }
+}
+
+it('can retain page-break preparation without admitting heap checkpoints', async () => {
+  const { create } = stubHeapEngine()
   const prepare = vi.spyOn(IncrementalCompiler.prototype, 'prebuildForEdit').mockResolvedValue(true)
   const compiler = new WasmTexCompiler({
     incremental: true,
@@ -50,14 +55,7 @@ it.each([
   [{ maxCheckpoints: 4, maxBytes: 1500 }, 1],
   [{ maxCheckpoints: 4, maxBytes: 500 }, 0],
 ] as const)('drops worker checkpoints according to the host budget %j', async (budget, retained) => {
-  const engine = new WasmTexPdftexEngine()
-  vi.spyOn(factory, 'createCompileEngine').mockReturnValue(engine)
-  vi.spyOn(engine, 'init').mockResolvedValue()
-  vi.spyOn(engine, 'mkdir').mockResolvedValue()
-  vi.spyOn(engine, 'writeFile').mockResolvedValue()
-  vi.spyOn(engine, 'setMainFile').mockImplementation(() => {})
-  vi.spyOn(engine, 'terminate').mockImplementation(() => {})
-  vi.spyOn(engine, 'supportsHeapCheckpoints', 'get').mockReturnValue(true)
+  const { engine } = stubHeapEngine()
   const held = new Set<string>()
   vi.spyOn(engine, 'compile').mockImplementation(async (options) => {
     const records = (options?.checkpoints ?? []).map(({ id, line }) => {
@@ -99,6 +97,41 @@ it.each([
     }
     expect(held.size).toBe(retained)
     expect(engine.dropHeapCheckpoints).toHaveBeenCalled()
+  } finally {
+    compiler.dispose()
+  }
+})
+
+it('prepares the active input line when a comment mentions the same chapter first', async () => {
+  const { engine } = stubHeapEngine()
+  vi.spyOn(engine, 'supportsLineCheckpoints', 'get').mockReturnValue(true)
+  const compile = vi.spyOn(engine, 'compile').mockResolvedValue({
+    success: true,
+    pdf: new Uint8Array([1]),
+    log: '',
+    errors: [],
+    compileTime: 1,
+    synctex: null,
+  })
+  const compiler = new WasmTexCompiler({
+    files: {
+      'main.tex': [
+        '\\documentclass{book}',
+        '\\begin{document}',
+        '% \\input{chapter}',
+        'Introduction.',
+        '\\input{chapter.tex}',
+        '\\end{document}',
+      ].join('\n'),
+      'chapter.tex': 'Chapter text.',
+    },
+    incremental: true,
+    heapCheckpointOptions: { minHeadBytes: 0, maxCheckpoints: 1 },
+  })
+  try {
+    await compiler.init()
+    await compiler.prepareIncrementalCompile('chapter.tex', 2)
+    expect(compile.mock.calls[0]?.[0]?.checkpoints?.[0]?.line).toBe(5)
   } finally {
     compiler.dispose()
   }

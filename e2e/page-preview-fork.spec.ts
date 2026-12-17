@@ -38,6 +38,16 @@ for (const command of ['include', 'subfile'] as const) {
         (command === 'subfile' ? '\\end{document}\n' : '')
       const options = { texliveVersion: year, texliveUrl, engine: 'pdflatex' as const,
         incremental: true, files, heapCheckpointOptions: { maxCheckpoints: 32, maxBytes: 256 * 2 ** 20, minHeadBytes: 0 } }
+      // A host without a cursor still exercises the dense shared-state budget.
+      // Use an independent worker so its retained lines cannot seed the focused run.
+      const dense = new WasmTexCompiler(options)
+      const unfocused = await (async () => {
+        try {
+          await dense.init()
+          const full = await dense.compile()
+          return { held: full.heapCheckpointRetention, pdf: strip(full.pdf!) }
+        } finally { dense.dispose() }
+      })()
       const compiler = new WasmTexCompiler(options)
       let sibling: Awaited<ReturnType<typeof compiler.createPagePreviewSession>> = null
       try {
@@ -84,6 +94,7 @@ for (const command of ['include', 'subfile'] as const) {
         try {
           await fresh.init(); const settled = await fresh.compile()
           return { held: baseline.heapCheckpointRetention, first: !!first,
+            dense: unfocused.held, sameInitialPdf: unfocused.pdf === strip(baseline.pdf!),
             earlierChanged: !!earlierPreview && !!revertedPreview && strip(earlierPreview.pdf) !== strip(revertedPreview.pdf),
             earlierRevertedExact: !!earlierReverted && !!revertedPreview && strip(earlierReverted.pdf) === strip(revertedPreview.pdf),
             previewChanged: !!first && !!revertedPreview && strip(first.pdf) !== strip(revertedPreview.pdf),
@@ -101,7 +112,12 @@ for (const command of ['include', 'subfile'] as const) {
       } finally { sibling?.dispose(); compiler.dispose() }
     }, { year, texliveUrl, command, inside })
     console.log(JSON.stringify(out))
-    expect(out.held?.ids.length).toBeGreaterThanOrEqual(22)
+    expect(out.dense?.ids.length).toBeGreaterThanOrEqual(22)
+    expect(out.dense!.bytes).toBeLessThanOrEqual(256 * 2 ** 20)
+    expect(out.sameInitialPdf).toBe(true)
+    expect(out.held?.ids.length).toBeGreaterThanOrEqual(5)
+    expect(out.held!.ids.length).toBeLessThanOrEqual(6)
+    expect(out.held!.bytes).toBeLessThan(out.dense!.bytes)
     expect(out.held!.bytes).toBeLessThanOrEqual(256 * 2 ** 20)
     expect(out.retained!.bytes).toBeLessThanOrEqual(256 * 2 ** 20)
     expect(out.first).toBe(true)

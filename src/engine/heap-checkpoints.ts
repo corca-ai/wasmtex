@@ -156,6 +156,15 @@ function firstBodyLineOffset(source: string): number | null {
   return newline < 0 ? null : newline + 1
 }
 
+// A second edit to a chapter invalidates all later captures. Reserve the
+// cursor and body start, then cover the book with at most three more lines.
+function spreadChapterOffsets(focus: number, firstBody: number, chapters: number[]): number[] {
+  const offsets = [focus, firstBody]
+  const stride = Math.ceil(chapters.length / 4)
+  for (let i = stride; i < chapters.length; i += stride) offsets.push(chapters[i]!)
+  return offsets
+}
+
 function standaloneInputLine(source: string, start: number): boolean {
   const end = source.indexOf('\n', start)
   const line = source.slice(start, end < 0 ? undefined : end)
@@ -196,6 +205,7 @@ export class HeapCheckpointCompiler {
   /** Sources at the last full compile (the diff baseline for edits and placement). */
   private last: SourceSet | null = null
   private lastMain: string | null = null
+  private recentChapters: number[] = []
   private seq = 0
   private tick = 0
   /** Invalidate in-flight resume results without reusing an earlier generation. */
@@ -237,6 +247,7 @@ export class HeapCheckpointCompiler {
     })
     copy.last = this.last ? new Map(this.last) : null
     copy.lastMain = this.lastMain
+    copy.recentChapters = [...this.recentChapters]
     copy.seq = this.seq
     copy.tick = this.tick
     for (const [id, checkpoint] of this.checkpoints) {
@@ -300,6 +311,7 @@ export class HeapCheckpointCompiler {
   reset(): void {
     this.generation++
     this.checkpoints.clear()
+    this.recentChapters = []
     this.last = null
     this.lastMain = null
     this.engine.dropHeapCheckpoints().catch(() => {})
@@ -353,7 +365,7 @@ export class HeapCheckpointCompiler {
   ): HeapCheckpointArm[] {
     if (!this.enabled || this.maxCheckpoints < 1) return []
     const earliest = firstBodyLineOffset(source)
-    const offsets = this.fullCompileOffsets(source, earliest, extraOffset)
+    const offsets = this.fullCompileOffsets(source, files, earliest, extraOffset, hint?.path)
     const arms: HeapCheckpointArm[] = []
     const local = this.armForSecondarySource(source, files, hint)
     if (local) arms.push(local)
@@ -414,31 +426,74 @@ export class HeapCheckpointCompiler {
 
   private fullCompileOffsets(
     source: string,
+    files: SourceSet,
     earliest: number | null,
     extraOffset?: number,
+    focusedPath?: string,
   ): number[] {
     const offsets: number[] = []
     if (extraOffset !== undefined) {
       offsets.push(extraOffset)
     } else if (this.lastMain != null) {
-      const diff = firstDifference(this.lastMain, source)
-      if (diff < source.length || this.lastMain !== source) offsets.push(diff)
+      if (this.lastMain !== source) offsets.push(firstDifference(this.lastMain, source))
     } else {
       offsets.push(source.length)
     }
-    if (this.engine.supportsSharedCheckpoints && this.maxCheckpoints > 1) {
-      const target = offsets[0] ?? source.length
-      // Keep a proven state before early edits too, including the first body
-      // paragraph. It shares the existing allowance and survives rerun planning.
-      const firstBody = this.minHeadBytes === 0 ? earliest : null
-      if (firstBody !== null) offsets.push(firstBody)
-      const chapters = [...includePositions(source).values()].filter((offset) =>
-        standaloneInputLine(source, source.lastIndexOf('\n', offset - 1) + 1),
-      )
-      chapters.sort((a, b) => Math.abs(a - target) - Math.abs(b - target))
-      offsets.push(...chapters)
+    if (!this.engine.supportsSharedCheckpoints || this.maxCheckpoints <= 1) return offsets
+    const positions = includePositions(source)
+    const chapters = [...positions.values()].filter((offset) =>
+      standaloneInputLine(source, source.lastIndexOf('\n', offset - 1) + 1),
+    )
+    // Keep a proven state before early edits too, including the first body
+    // paragraph. It shares the existing allowance and survives rerun planning.
+    const firstBody = this.minHeadBytes === 0 ? earliest : null
+    if (firstBody !== null && this.engine.supportsLineCheckpoints && chapters.length > 4) {
+      const focus = this.focusedChapter(positions, files, offsets[0], focusedPath)
+      if (focus !== undefined && focus >= firstBody && chapters.includes(focus)) {
+        return this.chapterPlan(focus, firstBody, chapters)
+      }
+    }
+    const target = offsets[0] ?? source.length
+    if (firstBody !== null) offsets.push(firstBody)
+    chapters.sort((a, b) => Math.abs(a - target) - Math.abs(b - target))
+    return offsets.concat(chapters)
+  }
+
+  private chapterPlan(focus: number, firstBody: number, chapters: number[]): number[] {
+    // Editing an earlier chapter retires the later checkpoint. Rebuild it
+    // for a return trip. These offsets are placement hints only, never IDs.
+    if (this.recentChapters[0] !== focus) {
+      this.recentChapters = [focus, ...this.recentChapters.slice(0, 1)]
+    }
+    const offsets = spreadChapterOffsets(focus, firstBody, chapters)
+    const previous = this.recentChapters[1]
+    if (previous !== undefined && previous > focus && chapters.includes(previous)) {
+      offsets.push(previous)
     }
     return offsets
+  }
+
+  private focusedChapter(
+    positions: Map<string, number>,
+    files: SourceSet,
+    offset?: number,
+    path?: string,
+  ): number | undefined {
+    if (path !== undefined) {
+      if (offset === undefined || path === this.mainFile || !files.has(path)) return undefined
+      return positions.get(path.replace(/\.tex$/, ''))
+    }
+    // Without a cursor, infer a focus only for an unchanged main file and
+    // one changed chapter. Placement never authorizes a checkpoint restore.
+    if (offset !== undefined || !this.last) return undefined
+    let changed: number | undefined
+    for (const [name, position] of positions) {
+      const key = `${name}.tex`
+      if (files.get(key) === this.last.get(key)) continue
+      if (changed !== undefined || !files.has(key)) return undefined
+      changed = position
+    }
+    return changed
   }
 
   private effectiveHeadFloor(source: string, files: SourceSet, offset: number): number {

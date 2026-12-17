@@ -20,6 +20,12 @@ node scripts/bench-book-edits.mjs --assets /path/to/released/assets \
   --from 'Coalgebras are just' --to 'Coalgebras are also' --out report/book-dao
 ```
 
+For canonical chapter switching, pass a comma-separated cycle of source paths
+with `--edit-paths chapters/ch6.tex,chapters/ch2.tex,chapters/ch9.tex`.
+Each path alternates the edit and its inverse independently. Use `--edit` for
+a single path containing a comma. Multi-path tests disable preview experiments
+and reject a nonzero page limit. Add `--no-hint` to omit cursor preparation.
+
 `--browser chromium|webkit|firefox` selects the installed Playwright browser
 (Chromium by default); its name and version are recorded with the result.
 `--engine pdflatex|xelatex|lualatex` selects the engine (pdfLaTeX by default). The
