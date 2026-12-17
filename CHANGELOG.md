@@ -63,10 +63,8 @@ breaking changes are called out under **Changed** with a ⚠️ marker.
 
 ### Changed
 
-- Scan comments in one forward pass, with Lean-checked reference equivalence and
-  a UTF-16 implementation corpus.
-- Check failed PDF load ownership and the final adoption boundary with bounded
-  TLA+ models and real PDF.js failure/recovery regressions.
+- Scan comments in one forward pass and test UTF-16 input.
+- Check failed PDF load ownership and recovery with real PDF.js regressions.
 
 ## [0.1.4] - 2026-12-03
 
@@ -84,8 +82,7 @@ breaking changes are called out under **Changed** with a ⚠️ marker.
 - Use a read-only SIMD page search with an exact scalar fallback for pdfTeX
   checkpoint scans, preserving native WASM, formats and capacity limits.
 - Bound recycled PDF.js canvases to two canvases and 16 MiB of pixel storage.
-- Qualify scoped memory predicates with Lean 4, lifecycle admission with bounded
-  TLA+ models, and output/retention with native and browser regressions.
+- Check output and retention with native and browser regressions.
 
 ## [0.1.3] - 2026-12-02
 
@@ -102,8 +99,7 @@ breaking changes are called out under **Changed** with a ⚠️ marker.
 - Batch pdfTeX checkpoint memory comparisons with exact eight-word predicates.
 - Retain only the occupied initial memory prefix for BibTeX, BibTeX8 and
   makeindex, with exact zero-fill restoration and a full-copy SIMD fallback.
-- Check memory predicates/reconstruction with Lean 4, bounded lifecycle/rerun
-  decisions with TLA+/TLC, and colliding edits with both annual native engines.
+- Exercise colliding edits with both annual native engines.
   TeX capacities, format files and package mirrors remain unchanged.
 
 ## [0.1.2] - 2026-12-02
@@ -119,9 +115,7 @@ breaking changes are called out under **Changed** with a ⚠️ marker.
 
 - Avoid repeated source hashing and line scans during checkpoint validation.
   Existing engine, format and mirror artifacts remain unchanged.
-- Check the prefix optimization with Lean 4 and a UTF-16 implementation corpus,
-  and check bounded checkpoint lifecycle invariants and known counterexamples
-  with TLA+/TLC in CI.
+- Check prefix handling against a UTF-16 implementation corpus.
 
 ## [0.1.1] - 2026-12-01
 

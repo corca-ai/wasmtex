@@ -1974,7 +1974,6 @@ function hcSparseImage() {
         var nonzero = !!next;
         // OR is zero exactly when every 32-bit word is zero. Batch the scan to
         // reduce loop/bounds overhead across the large untouched heap suffix.
-        // verification/checkpoints/WordBatch.lean proves the bitwise predicates.
         var j = 0;
         for (; !nonzero && j + 8 <= words.length; j += 8) {
             if (words[j] | words[j+1] | words[j+2] | words[j+3] |

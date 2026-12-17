@@ -5,8 +5,7 @@ This record compares the checkpoint/state release at
 `ae3d29ffb1d4e16a562d0643f7263fbc2fdc39c8`, then records the SDK ownership
 headless corrections through `69f03b68e73876a75803ba23355795fa6e2d0ad0` and
 editor input ownership at `1f732ea05ee7ffd641239d83a65060e8b16ff402`.
-[Compile performance](../compile-performance.md) owns current decisions;
-[formal verification](../formal-verification.md) owns proof boundaries.
+[Compile performance](../compile-performance.md) owns current decisions.
 Raw reports belong to the linked Actions artifacts and ignored `report/`.
 
 ## Decision and mechanism
@@ -171,8 +170,6 @@ newer-document/destroy controls passed. One guarded text flush now owns both
 file switches and export. PDF load admission and repaint use separate gates,
 with all scale controls sharing `setScale`. Thirteen browser cases pass,
 including reset-to-100%, exact PDF identity, actual canvas color and width.
-The viewer TLA+ model checks 108 distinct states and requires the old shared
-gate's counterexample. It does not model canvas execution or failed PDF I/O.
 
 Further real-PDF qualification found a stale text-index write at `451ec00`:
 while the displayed/downloaded PDF was current, a delayed previous document's
@@ -180,7 +177,7 @@ text extraction changed an inverse-search click from `new.tex` to `old.tex`.
 `TextMapper.clear()` now advances its indexing generation, and the viewer checks
 paint ownership after both page acquisition and indexing. The same native
 browser sequence and the focused asynchronous mapper unit fail before and pass
-after this correction. This is separate from the load-admission TLA+ model.
+after this correction.
 
 The subsequent canvas-lifetime regression against `6ef6be6` kept all 32 old
 canvases after replacing a 32-page PDF with one page: 139,594,752 RGBA pixel
@@ -199,11 +196,6 @@ pixels adds work when shrinking (median 6.3 versus 9.1 ms); this small local
 comparison is not a universal latency guarantee. The browser regression uses
 real PDF.js workers and requires both count/byte limits and final cleanup.
 
-A diagnostic copy of the viewer model widened both document requests and
-scale changes from two to five. All 10,974 reachable states satisfy the same
-ownership invariants and weak-fair settling property. This remains a bounded
-load/paint-admission model, separate from the canvas lifetime tests.
-
 Consumer-policy book comparisons also preserve PDF/auxiliary/diagnostic output
 and retained limits at one checkpoint/64 MiB and 32 checkpoints/256 MiB. These
 local runs had concurrent qualification workloads and are correctness/bounds
@@ -217,14 +209,6 @@ helper and private accessible/TikZ scanners. A nine-trial microbenchmark of
 50 calls per trial on 1.2 MiB comment-free prose changed about 3.2–3.37 ms to
 0.019–0.020 ms per call; commented input stayed around 1.97 ms. This measures
 the helper, not a whole-compile speedup.
-
-Lean 4.30.0 proves the page search and exact zero-page reset over the modeled
-blocks, with standard axioms only. Actual WASM tests bridge those properties to
-the generated binary, scalar fallback, growth and immutable sharing. The sibling
-TLA+ model explores 162 distinct states with up to two transitions and one pending
-export, and requires legacy counterexamples to fail. It models ownership and
-publication epochs, not binary synchronization, PDF semantics or unbounded
-execution. The [formal guide](../formal-verification.md) states the full scope.
 
 ## Reproduction
 
@@ -257,9 +241,6 @@ three controls, even though its page renderer was already terminal. Destruction
 now closes request admission as well, ignores later source/callback setters, and
 releases SyncTeX, fallback sources and host callbacks. The real PDF.js regression
 and a retained-viewer WeakRef probe cover both re-adoption and reference release.
-The TLA+ model now exposes its terminal-request assumption as a switch and
-requires the legacy switch to violate `DestroyedStaysEmpty`.
-
 A final host-lifetime check against `26d2544` created and destroyed three viewers
 while keeping their host mounted. All three remained reachable after repeated
 Chromium garbage collections, with and without first rendering a PDF. The empty
@@ -288,13 +269,3 @@ short peaks; sampling also adds overhead, so this series supplies no new latency
 claim. It measures the synthetic browser corpus, not a whole-device or CorTeX
 application budget. The subsequent viewer-only host teardown does not change
 these headless compiler bytes or native engine inputs.
-
-The final proof review added universally quantified scanner arithmetic bounds:
-each active 64-byte step and its four 16-byte loads fit the aligned extent;
-the next address keeps its stride and cannot wrap under the controller's
-below-2-GiB guard; distance decreases; and the page mask clears exactly twelve
-low bits. The proof runner now admits only the three documented kernel axioms.
-A temporary native-solver proof demonstrated that warning/`sorryAx` checks alone
-admitted an extra axiom; the new check rejected it. The shipped proofs use
-ordinary kernel-checked arithmetic and bit-vector lemmas, with all 1,452 bridge
-cases still passing. This changes no SDK archive member or engine byte.

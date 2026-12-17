@@ -1,8 +1,7 @@
-# Checkpoint source proofs — December 2026
+# Checkpoint input validation — December 2026
 
 This record qualifies the SDK change developed from
-`fbe8f485362f725c0254a9c2f0c77caa477bd432` for 0.1.2. The current verification
-contract is [formal verification](../formal-verification.md). Engine bytes,
+`fbe8f485362f725c0254a9c2f0c77caa477bd432` for 0.1.2. Engine bytes,
 formats, mirrors and public APIs are unchanged. No engine rebuild is adopted.
 
 ## Findings and decision
@@ -81,10 +80,3 @@ normalization, and `.aux`, `.toc`, `.ind` outputs matched exactly. Both sides ke
 the same checkpoint byte totals. The warm wall times were close; this screening
 does not establish a 10% whole-compilation speedup. The initial download-heavy
 run is not compared with a cache-warm initial run.
-
-Lean checked prefix admission and captured-boundary equivalence, observed-input
-equality and generation invalidation. The executable reference matched the
-built SDK on 1,452 UTF-16 cases. TLC exhausted 238 distinct states of the bounded
-corrected model; legacy hash and missing-generation configurations each produced
-the expected invariant counterexample. These are scoped proofs and model checks,
-not a proof of the entire TeX engine or JavaScript runtime.

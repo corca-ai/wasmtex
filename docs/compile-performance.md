@@ -13,8 +13,8 @@ gains from unchanged warm-edit CPU and records transfer/memory costs.
 
 | Area | Current implementation | Boundary / cost |
 | --- | --- | --- |
-| Checkpoint source validation | Exact immutable text evidence avoids repeated hashing and line-start scans. | Retains source references with each proof; no engine-memory reduction claim. See [formal verification](formal-verification.md). |
-| pdfTeX zero-page search | A read-only SIMD scanner skips empty 4 KiB pages during checkpoint capture and reset. | Exact page selection and reset have scoped Lean proofs; scalar fallback, capacities and checkpoint budgets remain. RSS effects depend on the operating system. |
+| Checkpoint source validation | Exact immutable text evidence avoids repeated hashing and line-start scans. | Retains source references with each proof; no engine-memory reduction claim. |
+| pdfTeX zero-page search | A read-only SIMD scanner skips empty 4 KiB pages during checkpoint capture and reset. | Scalar fallback, capacities and checkpoint budgets remain. RSS effects depend on the operating system. |
 | Preamble, format checkpoint and rerun state | Exact text evidence replaces 32-bit hash admission. | Prevents stale output and false no-progress stops; retains source text and serializes format checkpoint keys. Durable preamble keys remain SHA-256-bound. |
 | pdfTeX checkpoint scanning | Eight-word OR/XOR predicates batch zero and equality checks. | Preserves immutable block sharing and scalar tails; annual output and artifact budgets qualify the combined controller. |
 | Auxiliary initial snapshots | BibTeX, BibTeX8 and makeindex copy only the prefix through the last occupied 64-byte block. | A read-only SIMD scan proves the omitted suffix is zero; unsupported SIMD keeps full-copy behavior. Working capacity and reset semantics are unchanged. |
@@ -80,8 +80,7 @@ not revive those earlier approaches.
 The [December snapshot qualification](history/checkpoint-memory-2026-12.md)
 records the annual checkpoint scanning and auxiliary snapshot comparison,
 including initialization, edit timings, physical-memory observations and transfer
-costs. [Formal verification](formal-verification.md) distinguishes the proved
-bit-vector/restore properties from the tested JavaScript/WASM implementation.
+costs.
 The subsequent [SIMD page-search record](history/checkpoint-simd-2026-12.md)
 records lower Linux Chromium book-edit time and sampled RSS, plus a retained
 WebKit warm-edit cost with checkpoints enabled. These results do not change a

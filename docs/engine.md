@@ -587,8 +587,7 @@ The native TeX engines ship scalar-only. The auxiliary snapshot controller uses
 a separate optional 125-byte SIMD scanner with a full-copy fallback. pdfTeX
 uses a separate 121-byte SIMD page scanner for checkpoint capture and memory
 reset, with the original scalar capture/fill fallback. Both modules only read
-the imported engine memory. See [formal verification](formal-verification.md)
-for their proof boundaries.
+the imported engine memory.
 TeX's algorithm is inherently sequential, so a
 `-msimd128` build would accelerate only a few vectorizable inner loops — a small
 realistic upside for a typical compile — while adding a second artifact that
@@ -641,8 +640,7 @@ See [Checkpoint engine build](engine-build.md#checkpoint-engine-build-wasmtex-pd
 
 The SDK validates consumed prefixes and observed text inputs by exact string
 equality, not content fingerprints. Edits and resets invalidate pending resume
-results. [Formal verification](formal-verification.md) owns these proofs and
-their implementation limits.
+results.
 
 The checkpoint controller reserves its Asyncify buffer before capturing the
 initial heap. Every full reset therefore retains the allocator's ownership of
