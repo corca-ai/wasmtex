@@ -47,7 +47,12 @@ async function main() {
     console.error(`Cannot fetch manifest: ${manifestUrl} (HTTP ${resp.status})`)
     process.exit(1)
   }
-  const manifest = await resp.json()
+  const bytes = new Uint8Array(await resp.arrayBuffer())
+  const expected = arg('manifest-sha256')
+  if (process.argv.includes('--manifest-sha256') &&
+      createHash('sha256').update(bytes).digest('hex') !== expected)
+    throw new Error('Published engine manifest does not match the pinned release')
+  const manifest = JSON.parse(new TextDecoder().decode(bytes))
   if (!Array.isArray(manifest.files) || manifest.files.length === 0) {
     console.error('Manifest has no files.')
     process.exit(1)

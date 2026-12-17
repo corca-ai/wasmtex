@@ -750,3 +750,7 @@ pass, since an engine recreated after an interrupted compile has none of the
 auxiliary files a preview reads. An edit to a project `.tex` file the full pass
 read before the job's `.aux` (that is, in the preamble) needs a full compile, as a
 changed main-file preamble does.
+
+## Restoring published builds in CI
+
+For the released 2025 and 2026 catalog, some original format artifacts have expired. The download action binds the exact catalog SHA-256 to each published manifest SHA-256. It verifies the manifest before reading paths, verifies all 41 members including build receipts and compares any checked-in license manifest before installation. A different catalog uses the explicit component runs. Refresh these pins only after matching a published release to its reviewed catalog and generation receipts.
