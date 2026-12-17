@@ -587,8 +587,7 @@ The native TeX engines ship scalar-only. The auxiliary snapshot controller uses
 a separate optional 125-byte SIMD scanner with a full-copy fallback. pdfTeX
 uses a separate 121-byte SIMD page scanner for checkpoint capture and memory
 reset, with the original scalar capture/fill fallback. Both modules only read
-the imported engine memory. See [formal verification](formal-verification.md)
-for their proof boundaries.
+the imported engine memory.
 TeX's algorithm is inherently sequential, so a
 `-msimd128` build would accelerate only a few vectorizable inner loops — a small
 realistic upside for a typical compile — while adding a second artifact that
@@ -641,8 +640,7 @@ See [Checkpoint engine build](engine-build.md#checkpoint-engine-build-wasmtex-pd
 
 The SDK validates consumed prefixes and observed text inputs by exact string
 equality, not content fingerprints. Edits and resets invalidate pending resume
-results. [Formal verification](formal-verification.md) owns these proofs and
-their implementation limits.
+results.
 
 The checkpoint controller reserves its Asyncify buffer before capturing the
 initial heap. Every full reset therefore retains the allocator's ownership of
@@ -752,3 +750,7 @@ pass, since an engine recreated after an interrupted compile has none of the
 auxiliary files a preview reads. An edit to a project `.tex` file the full pass
 read before the job's `.aux` (that is, in the preamble) needs a full compile, as a
 changed main-file preamble does.
+
+## Restoring published builds in CI
+
+For the released 2025 and 2026 catalog, some original format artifacts have expired. The download action binds the exact catalog SHA-256 to each published manifest SHA-256. It verifies the manifest before reading paths, verifies all 41 members including build receipts and compares any checked-in license manifest before installation. A different catalog uses the explicit component runs. Refresh these pins only after matching a published release to its reviewed catalog and generation receipts.

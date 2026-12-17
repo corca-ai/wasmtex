@@ -1,7 +1,7 @@
 /* Exact zero-suffix capture for auxiliary engines. The imported memory is
  * read-only to this module; each 64-byte suffix block must be all zero before
  * it can be omitted. restoreHeapMemory writes the prefix and clears the rest.
- * See heap-prefix.wat and verification/checkpoints/HeapPrefix.lean.
+ * See heap-prefix.wat for the scanner.
  * Generated binary: npm run check:heap-prefix (or --write to regenerate).
  */
 self.wasmtexHeapPrefix = function(memory) {

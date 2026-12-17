@@ -1,8 +1,7 @@
 # Exact cached and rerun state — December 2026
 
-[Engine runtime](../engine.md) owns the current cache and rerun behavior;
-[formal verification](../formal-verification.md) states the proof boundary.
-This record extends the [checkpoint source correction](checkpoint-proof-2026-12.md)
+[Engine runtime](../engine.md) owns current cache and rerun behavior.
+This record extends the [checkpoint source correction](checkpoint-source-2026-12.md)
 to three other decisions that had treated a 32-bit hash as exact evidence.
 
 ## Reproduction and correction
@@ -39,16 +38,7 @@ the worker's old hash remains compatibility metadata, not an admission key for
 later edits. These changes do not prove SHA-256 injectivity, the completeness of
 dependency discovery, or the meaning of an arbitrary serialized TeX format.
 
-## Model and cost
-
-`RerunConvergence.tla` follows the decision branches with three source states and
-a bound of three reruns. TLC exhausts 28 distinct reachable states, checks that
-no-progress stops require identical supplied states, and checks termination
-under weak fairness of calls. The legacy configuration produces an `Aa`/`BB`
-counterexample. This proves neither engine termination nor completeness of the
-state evidence supplied by TeX. The existing checkpoint model still exhausts
-238 distinct states and rejects both legacy admission and stale-completion
-configurations. Lean's prefix/memory proofs remain scoped as documented.
+## Cost
 
 Exact format checkpoint keys retain serialized source/input text for each
 retained format checkpoint. Preamble reuse retains one source, and rerun

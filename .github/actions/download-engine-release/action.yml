@@ -18,7 +18,36 @@ inputs:
 runs:
   using: composite
   steps:
+    # Original format runs have expired. Only the exact published catalog can
+    # use its release mirror. Candidate builds still use their specified runs.
+    - name: Restore the published composition by digest
+      id: published
+      shell: bash
+      env:
+        TEXLIVE_YEAR: ${{ inputs.texlive-year }}
+        DESTINATION: ${{ inputs.destination }}
+        COMPONENTS_FILE: ${{ inputs.components-file }}
+      run: |
+        catalog=$(sha256sum "$COMPONENTS_FILE" | cut -d' ' -f1)
+        if [[ "$catalog" != f7dba388029e3b7165ec344fe7b94abf36d2f0561bf9c2095ed1878f22179444 ]]; then
+          exit 0
+        fi
+        case "$TEXLIVE_YEAR" in
+          2025) digest=5a33f0dd63c16bb640186aace3a4a4a3a6fc3370a9dbbba49857d025f76b5958 ;;
+          2026) digest=92b0dac4dc6b6d565cc9478b8cc80fba98f185de23992c105acbf54bbd23ae51 ;;
+          *) exit 1 ;;
+        esac
+        tmp=$(mktemp -d)
+        node scripts/sync-engine-assets.mjs --from https://corca-ai.github.io/wasmtex/ \
+          --version "$TEXLIVE_YEAR" --manifest-sha256 "$digest" --dest "$tmp"
+        if [[ -f "$DESTINATION/LICENSE-MANIFEST.json" ]]; then
+          cmp "$DESTINATION/LICENSE-MANIFEST.json" "$tmp/LICENSE-MANIFEST.json"
+        fi
+        mkdir -p "$DESTINATION"
+        cp "$tmp"/* "$DESTINATION/"
+        echo 'restored=true' >> "$GITHUB_OUTPUT"
     - name: Download exact component artifacts
+      if: steps.published.outputs.restored != 'true'
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
@@ -37,6 +66,7 @@ runs:
             "$COMPONENTS_FILE"
         )
     - name: Reuse exact baseline formats with their generation receipts
+      if: steps.published.outputs.restored != 'true'
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}

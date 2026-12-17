@@ -1,28 +1,25 @@
 # Checkpoint scanning and auxiliary snapshots — December 2026
 
 This record qualifies two controller optimizations after the separate
-[SDK source-proof correction](checkpoint-proof-2026-12.md).
+[SDK source-proof correction](checkpoint-source-2026-12.md).
 The first candidate below was superseded before publication by the
 [exact cached/rerun state correction](state-evidence-2026-12.md). Its measurements
 remain intermediate evidence; the final qualification at the end of this record
 binds the corrected release to a fresh run of the same gates.
-[Compile performance](../compile-performance.md) owns current behavior and
-[formal verification](../formal-verification.md) owns the proof boundary.
+[Compile performance](../compile-performance.md) owns current behavior.
 
 ## Decision and rejected alternatives
 
 A 24-chapter, 24-section book with 16 retained checkpoints spent about 35% of
 sampled worker CPU in `hcSparseImage`. Its eight-word zero and equality predicates
 now batch integer OR/XOR operations, keeping the scalar tail and existing block
-allocation/sharing rules. Lean quantifies these predicates over every 32-bit
-pattern. Scalar-oracle tests exercise every word position, edits, reversion,
+allocation/sharing rules. Scalar-oracle tests exercise every word position, edits, reversion,
 sharing and memory growth. The native engine and format bytes do not change.
 
 BibTeX, BibTeX8 and makeindex previously retained a full independent initial heap
 copy. The candidate scans the zero suffix in 64-byte SIMD blocks, then copies
 only the occupied prefix. Reset still writes that prefix and clears all remaining
-memory, including later growth. Lean proves partition and exact reconstruction;
-actual WASM and controller tests connect its model to the implementation. The
+memory, including later growth. Actual WASM and controller tests cover both paths. The
 scanner is read-only, capture is synchronous and memory is not shared. Unsupported
 SIMD falls back to the full independent copy.
 
@@ -179,7 +176,7 @@ The intermediate candidate above was never published. Both sides of this final
 controller comparison use the 0.1.3 SDK source through Vite (`/src/headless.ts`) from
 `bddfe8be1f2d271b2f7c1d3190b11660c4d32ede`; the baseline engine catalog remains
 `cd94dd34426c31d8c2c16ac6fe657e1fd21469c4`. SDK-only costs and the retained-source
-tradeoff remain separate measurements in the [source-proof record](checkpoint-proof-2026-12.md).
+tradeoff remain separate measurements in the [source-proof record](checkpoint-source-2026-12.md).
 
 | Annual line | Final engine | Paired pdfTeX/BibTeX build | Final qualification | Source archive build |
 | --- | --- | --- | --- | --- |

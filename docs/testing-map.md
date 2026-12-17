@@ -58,7 +58,7 @@ race named in a unit row is bounded by that test's substituted collaborators.
 | Missing base format; INITEX failure/retry; project preservation; normal format reuse | [worker-format-fallback](../src/engine/worker-format-fallback.test.ts) runs the authored controller with filesystem/TeX-core substitutes, preserving nested binary inputs even on failure. | [cold-format smoke](../src/engine/worker-format-fallback.smoke.test.ts) overlays this checkout's controller on pinned WASM and verifies cold/repeat/edited input with preamble caching on/off in both annual jobs. Normal baseline/candidate PDF and preloaded-state checks are recorded in [#151](https://github.com/corca-ai/wasmtex/issues/151). | Local controller overlays do not publish an engine release. Normal differential PDF/state qualification remains a separate engine-change task. |
 | Shipped entry points, neutral imports and consumer type resolution | [headless-boundary](../src/headless-boundary.test.ts) is a static import-graph guard. | [package-consumer probe](../scripts/package-consumer/check.mjs) packs/installs outside the repo, executes neutral imports, checks NodeNext/Bundler with tsc/tsgo, and builds the UI consumer on every PR. | This verifies a tarball, not GitHub transport/authentication, every package manager or script-enabled `prepare`. |
 | Worker startup cancellation and replacement | [Startup lifecycle](../src/engine/worker-startup-lifecycle.test.ts) exercises controlled ready/error delivery, termination, retry and concurrent initialization. | [Editor startup lifecycle](../e2e/editor-startup-lifecycle.spec.ts) uses real browser Workers to verify disposal during initialization and a late init call after disposal. CI runs this once. | The browser test cancels before WASM boots; it does not emulate every native initialization failure. |
-| Editor export and PDF load ownership | [Outgoing text save](../src/fs/save-outgoing.test.ts) protects binary/deleted files; [render gates](../src/viewer/render-gate.test.ts) reject stale documents. The [viewer models](formal-verification.md#pdf-load-and-repaint-ownership) check bounded load/repaint interleavings and failed-load resource ownership. | [Editor output ownership](../e2e/editor-output-ownership.spec.ts) exercises actual Monaco exports and PDF.js workers/canvases, with scale/newer-PDF/destroy at two load boundaries. [Failed loads](../e2e/viewer-failed-load.spec.ts) use malformed PDF bytes/page references to verify cleanup and recovery. CI runs these once, independent of annual TeX assets. | Not a complete PDF parser/error matrix or every interaction during multi-page painting. |
+| Editor export and PDF load ownership | [Outgoing text save](../src/fs/save-outgoing.test.ts) protects binary/deleted files; [render gates](../src/viewer/render-gate.test.ts) reject stale documents. | [Editor output ownership](../e2e/editor-output-ownership.spec.ts) exercises actual Monaco exports and PDF.js workers/canvases, with scale/newer-PDF/destroy at two load boundaries. [Failed loads](../e2e/viewer-failed-load.spec.ts) use malformed PDF bytes/page references to verify cleanup and recovery. CI runs these once, independent of annual TeX assets. | Not a complete PDF parser/error matrix or every interaction during multi-page painting. |
 
 Additional static guards in `worker-controller.test.ts` and parts of
 `worker-job-name.test.ts` inspect source text. The latter also executes extracted
@@ -74,20 +74,13 @@ the current paint generation before and after each indexing boundary.
 
 ## Priority decisions from quality tracking
 
-The [rerun contract](formal-verification.md#rerun-implementation-conformance)
-connects a fresh TLC transition oracle to source and built-SDK calls, including
-reset/reuse and state-distinguishing follow-up sequences. Its required mutation
-gate rejects deliberately broken state updates and comparisons. The generated
-finite suite replaces overlapping hand-maintained controller examples; it does
-not replace log recognition, evidence preservation, real compiler integration
-or annual output tests. See the formal guide for model bounds and commands.
+Rerun controller tests cover log recognition, evidence preservation, reset and reuse.
 
 The annual `state-source-evidence.spec.ts` browser gate exercises three actual
 hash-collision failures: preamble reuse, format checkpoint reuse after a head
 edit, and premature reference convergence. It also checks persistent preamble
 restore across workers. Unit tests cover colliding included/non-TeX inputs and
-the import protocol; the bounded rerun model and its legacy counterexample are
-described in [formal verification](formal-verification.md).
+the import protocol.
 
 [Tracking #144](https://github.com/corca-ai/wasmtex/issues/144) addressed the
 highest-risk gaps through separately reviewed work:
