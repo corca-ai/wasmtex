@@ -5,6 +5,7 @@ import {
   detectIndexUse,
   INDEX_STAGE,
   type IndexStageRequest,
+  projectUsesIndex,
   runRemoteIndex,
 } from './index-backend'
 
@@ -105,4 +106,10 @@ describe('createMakeindexBackend (#115 / #134)', () => {
     })
     await expect(backend.run({ idx: '' })).rejects.toThrow(/HTTP 500/)
   })
+})
+
+it('detects index setup and printing across separate project files', () => {
+  expect(projectUsesIndex(['\\makeindex % notes', '\\printindex'])).toBe(true)
+  expect(projectUsesIndex(['\\makeindex', '% \\printindex'])).toBe(false)
+  expect(projectUsesIndex(['\\make', 'index\\printindex'])).toBe(false)
 })

@@ -9,13 +9,17 @@ to their source files and requalification requirements.
 The [October startup record](history/startup-2026-10.md) separates first-load I/O
 gains from unchanged warm-edit CPU and records transfer/memory costs.
 
+The [December SDK measurements](history/sdk-inputs-2026-12.md) cover shared
+checkpoint input strings, bounded response buffers and repeated book edits.
+
 ## Adopted behavior
 
 | Area | Current implementation | Boundary / cost |
 | --- | --- | --- |
 | Checkpoint source validation | Exact immutable text evidence avoids repeated hashing and line-start scans. | Retains source references with each proof; no engine-memory reduction claim. |
+| Response assembly | Fill one buffer for an exact unencoded length up to 16 MiB (1 MiB for speculative fetches). | A wrong hint can require another allocation. The reader reports decoded byte counts. |
 | pdfTeX zero-page search | A read-only SIMD scanner skips empty 4 KiB pages during checkpoint capture and reset. | Scalar fallback, capacities and checkpoint budgets remain. RSS effects depend on the operating system. |
-| Preamble, format checkpoint and rerun state | Exact text evidence replaces 32-bit hash admission. | Prevents stale output and false no-progress stops; retains source text and serializes format checkpoint keys. Durable preamble keys remain SHA-256-bound. |
+| Preamble, format checkpoint and rerun state | Exact text evidence replaces 32-bit hash admission. | Prevents stale output and false no-progress stops; retains immutable source strings and compares format inputs by path and exact text. Durable preamble keys remain SHA-256-bound. |
 | pdfTeX checkpoint scanning | Eight-word OR/XOR predicates batch zero and equality checks. | Preserves immutable block sharing and scalar tails; annual output and artifact budgets qualify the combined controller. |
 | Auxiliary initial snapshots | BibTeX, BibTeX8 and makeindex copy only the prefix through the last occupied 64-byte block. | A read-only SIMD scan proves the omitted suffix is zero; unsupported SIMD keeps full-copy behavior. Working capacity and reset semantics are unchanged. |
 | pdfTeX startup | Worker boot overlaps format, map and Bloom downloads; resolver helpers are bundled with the controller. | Installation still waits for worker readiness and preserves caller/durable warmup precedence. |

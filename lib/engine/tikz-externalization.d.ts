@@ -1,3 +1,4 @@
+import { documentStart as findBeginDocument } from './preamble-utils.js';
 /**
  * TikZ/pgfplots figure externalization on top of the upstream `external` library (#82).
  *
@@ -43,12 +44,11 @@ export declare const FIGURE_JOBNAME = "wasmtex-figure";
 /** Jobname of the pdfLaTeX preamble snapshot: `\tikzexternalize` executed inside the
  *  snapshot records it as the real job, so figure names derive from it. */
 export declare const PREAMBLE_SNAPSHOT_JOBNAME = "_preamble";
-/** Offset of the first uncommented `\begin{document}`, or -1. */
-export declare function findBeginDocument(source: string): number;
+export { findBeginDocument };
 /** True when the preamble calls `\tikzexternalize` outside a comment. */
-export declare function documentExternalizes(source: string): boolean;
+export declare function documentExternalizes(source: string, at?: number): boolean;
 /** True when the preamble loads tikz or pgfplots (directly). */
-export declare function loadsTikz(source: string): boolean;
+export declare function loadsTikz(source: string, at?: number): boolean;
 /** A per-document override in the main file's magic comments, next to `% !TEX program`:
  *  `% !WASMTEX tikz-externalization = off | document | auto`. Lets an author (or a host
  *  that defaults to `'auto'`) switch one project without a host setting. */

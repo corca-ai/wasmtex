@@ -59,6 +59,13 @@ beforeEach(() => {
 })
 
 describe('editTouchesLabels', () => {
+  it('consumes long comments once between a command and its arguments', () => {
+    const prefix = '\\section' + '%'.repeat(100_000) + '\n'
+    expect(editTouchesLabels(prefix + 'plain text', prefix + 'plain words')).toBe(false)
+    const title = prefix + '*% note\n{Part '
+    expect(editTouchesLabels(title + 'A}', title + 'B}')).toBe(true)
+  })
+
   it('detects a label/ref command added in the middle of the text', () => {
     expect(editTouchesLabels('a b c', 'a \\ref{x} b c')).toBe(true)
     expect(editTouchesLabels('a b c', 'a \\label{x} b c')).toBe(true)
@@ -491,5 +498,23 @@ describe('IncrementalCompiler — multi-file (#55 / #54 dep-aware)', () => {
     f4.set('ch4.tex', '\\section{Four}\\label{d}')
     const r = await ic.compile(main4, f4)
     expect(r.final).toBe(false) // new chapter shifts numbering → full reconcile
+  })
+})
+
+describe('editing existing cross-references', () => {
+  it.each([
+    '\\label',
+    '\\ref',
+    '\\cite[see]',
+    '\\index',
+    '\\section*',
+    '\\setcounter{page}',
+  ])('reconciles edits inside %s arguments', (cmd) => {
+    expect(editTouchesLabels(cmd + '{old}', cmd + '{new}')).toBe(true)
+  })
+  it('distinguishes nested title edits from ordinary text following the title', () => {
+    const heading = '\\section{A \\textbf{bold} title}'
+    expect(editTouchesLabels(heading, heading.replace('bold', 'new'))).toBe(true)
+    expect(editTouchesLabels(heading + ' body', heading + ' prose')).toBe(false)
   })
 })

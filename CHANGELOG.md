@@ -11,6 +11,23 @@ breaking changes are called out under **Changed** with a ⚠️ marker.
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-18
+
+### Changed
+
+- Share immutable input strings across format checkpoints. Scan dense chapter
+  boundaries in source order and compare long unchanged suffixes in blocks.
+- Assemble downloads directly in one buffer when a bounded length hint matches
+  the decoded bytes. Fall back to the actual size for mismatched lengths.
+
+### Fixed
+
+- Invalidate checkpoints on nested input changes and missing files. Ignore
+  checkpoint work that completes after a reset or a newer baseline.
+- Reconcile edits inside section, label and index arguments and refresh local
+  list and index files before publishing the final PDF. These edits can take
+  longer when they invalidate previously reusable checkpoints.
+
 ## [0.1.6] - 2026-12-17
 
 ### Changed
@@ -494,7 +511,8 @@ real-time PDF preview.
 - Licensing & compliance tooling: per-version license manifests, SBOM generation,
   corresponding-source archives, and release-notice gates.
 
-[Unreleased]: https://github.com/corca-ai/wasmtex/compare/v0.1.6...HEAD
+[Unreleased]: https://github.com/corca-ai/wasmtex/compare/v0.1.7...HEAD
+[0.1.7]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.7
 [0.1.6]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.6
 [0.1.5]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.5
 [0.1.4]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.4

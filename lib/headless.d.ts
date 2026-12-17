@@ -291,7 +291,7 @@ export declare class WasmTexCompiler {
     private afterPass;
     private trackLists;
     private hasGeneratedLists;
-    /** The job's lists as one comparable value. */
+    /** Compare the fixed extension order directly, including missing lists. */
     private readLists;
     private rerunSignature;
     /**

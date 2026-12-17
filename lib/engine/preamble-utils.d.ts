@@ -6,10 +6,9 @@ export interface PreambleSplit {
     /** Number of lines in the preamble portion */
     preambleLineCount: number;
 }
-/**
- * Split TeX source into preamble and body at the \begin{document} boundary.
- * Returns null if \begin{document} is not found or is inside a comment.
- */
+/** Locate the first active document marker without allocating a line array. */
+export declare function documentStart(source: string): number;
+/** Split TeX source into preamble and body at the first document marker. */
 export declare function extractPreamble(texSource: string): PreambleSplit | null;
 /**
  * Simple string hash (djb2 variant). Returns a base-36 string.

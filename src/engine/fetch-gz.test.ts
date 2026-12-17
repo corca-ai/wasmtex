@@ -69,3 +69,15 @@ describe('response byte progress', () => {
     expect(resp.body?.locked).toBe(false)
   })
 })
+
+it.each([
+  '1',
+  '3',
+  '5',
+  '9000000000',
+])('returns an exact buffer for length hint %s', async (length) => {
+  const result = await readResponseWithProgress(
+    response([[1], [2, 3]], { 'content-length': length }),
+  )
+  expect([...new Uint8Array(result.buffer)]).toEqual([1, 2, 3])
+})

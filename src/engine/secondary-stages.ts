@@ -77,8 +77,16 @@ function glossaryJobs(mainBase: string, aux: string): IndexJob[] {
 }
 
 export function secondaryIndexJobs(mainBase: string, sources: string[], aux: string): IndexJob[] {
-  const code = sources.map(stripTexComments).join('\n')
   const jobs = glossaryJobs(mainBase, aux)
+  // A declaration can span files, but its command name cannot cross the
+  // newline between them. Keep the full parser for any possible match.
+  if (sources.some((source) => /\\(?:makenomenclature|newindex|makeindex)/.test(source)))
+    appendDeclaredIndexes(jobs, mainBase, sources.map(stripTexComments).join('\n'))
+  const safe = jobs.filter((job) => localName(job.input) && localName(job.output))
+  return [...new Map(safe.map((job) => [job.output, job])).values()]
+}
+
+function appendDeclaredIndexes(jobs: IndexJob[], mainBase: string, code: string): void {
   if (/\\makenomenclature\b/.test(code)) {
     jobs.push({
       input: `${mainBase}.nlo`,
@@ -99,13 +107,13 @@ export function secondaryIndexJobs(mainBase: string, sources: string[], aux: str
   for (const [, name] of code.matchAll(MAKE_INDEX_NAMED)) {
     jobs.push({ input: `${name}.idx`, output: `${name}.ind` })
   }
-  const safe = jobs.filter((job) => localName(job.input) && localName(job.output))
-  return [...new Map(safe.map((job) => [job.output, job])).values()]
 }
 
 /** Aux files BibTeX runs on by name: multibib's lists and chapterbib's chapters. bibunits
  *  numbers its units, so {@link usesBibunits} tells the caller to read until one is missing. */
 export function secondaryAuxBases(sources: string[], aux: string): string[] {
+  if (!sources.some((source) => source.includes('\\newcites') || source.includes('chapterbib')))
+    return []
   const code = sources.map(stripTexComments).join('\n')
   const bases = [...code.matchAll(NEW_CITES)].flatMap(([, names]) =>
     (names ?? '').split(',').map((name) => name.trim()),
@@ -117,7 +125,9 @@ export function secondaryAuxBases(sources: string[], aux: string): string[] {
 }
 
 export function usesBibunits(sources: string[]): boolean {
-  return sources.some((source) =>
-    /\\begin\{bibunit\}|\\bibliographyunit\b/.test(stripTexComments(source)),
+  return sources.some(
+    (source) =>
+      (source.includes('bibunit') || source.includes('bibliographyunit')) &&
+      /\\begin\{bibunit\}|\\bibliographyunit\b/.test(stripTexComments(source)),
   )
 }

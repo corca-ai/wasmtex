@@ -15,6 +15,9 @@ export interface IndexStageRequest {
  * commented-out directive doesn't trigger detection.
  */
 export declare function detectIndexUse(source: string): boolean;
+/** The commands may live in different files. The newline between sources
+ * terminates both a command name and any trailing comment. */
+export declare function projectUsesIndex(sources: readonly string[]): boolean;
 /**
  * Route the index stage through the backend registry: if the integrator registered a
  * **server** backend for {@link INDEX_STAGE}, run it and return the `.ind`; otherwise

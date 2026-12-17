@@ -7,12 +7,9 @@
  * page break.) On an edit we reuse the latest such boundary that lies before the first
  * changed character — so the head text is provably unchanged and its checkpoint valid.
  */
-/** Byte offsets just AFTER each explicit page-break command (so the head includes the
- *  command and thus ships its pages). Matches inside `%` comments are skipped. */
+/** UTF-16 offsets just after explicit page breaks, including complete includes. */
 export declare function findPageBreaks(source: string): number[];
-/** Map each `\include`/`\input`/`\subfile` target name (without `.tex`) to the byte
- *  offset of its command in `source` — first occurrence wins. Used to translate "which
- *  included file changed" into an edit position for boundary selection. */
+/** First active command offset per literal input name, without the .tex suffix. */
 export declare function includePositions(source: string): Map<string, number>;
 /** First index at which `a` and `b` differ; if one is a prefix of the other, the
  *  shorter length. Equal strings return their length. */
@@ -32,3 +29,4 @@ export declare function splitAtBoundary(source: string, offset: number): {
 /** djb2 hash (base-36), matching the worker's preamble-hash, for keying checkpoints
  *  by head content. */
 export declare function hashString(str: string): string;
+export declare function capturedPrefix(text: string, end: number): string;
