@@ -431,8 +431,10 @@ describe('HeapCheckpointCompiler', () => {
       files(),
       await engine.compile({ checkpoints: hc.armsForFullCompile(DOC, files()) }),
     )
-    const resume = await hc.tryResume(DOC.replace('Second line of 12.', 'See \\ref{x}.'), files())
+    const changed = DOC.replace('Second line of 12.', 'See \\ref{x}.')
+    const resume = await hc.tryResume(changed, files())
     expect(resume?.final).toBe(false)
+    expect(engine.compiles.at(-1)).toMatchObject({ kind: 'resume', arms: [] })
   })
 
   it('keeps within the checkpoint budget, dropping the least recently used', async () => {

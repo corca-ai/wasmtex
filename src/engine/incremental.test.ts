@@ -493,3 +493,21 @@ describe('IncrementalCompiler — multi-file (#55 / #54 dep-aware)', () => {
     expect(r.final).toBe(false) // new chapter shifts numbering → full reconcile
   })
 })
+
+describe('editing existing cross-references', () => {
+  it.each([
+    '\\label',
+    '\\ref',
+    '\\cite[see]',
+    '\\index',
+    '\\section*',
+    '\\setcounter{page}',
+  ])('reconciles edits inside %s arguments', (cmd) => {
+    expect(editTouchesLabels(cmd + '{old}', cmd + '{new}')).toBe(true)
+  })
+  it('distinguishes nested title edits from ordinary text following the title', () => {
+    const heading = '\\section{A \\textbf{bold} title}'
+    expect(editTouchesLabels(heading, heading.replace('bold', 'new'))).toBe(true)
+    expect(editTouchesLabels(heading + ' body', heading + ' prose')).toBe(false)
+  })
+})

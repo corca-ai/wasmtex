@@ -1,3 +1,6 @@
+import { documentStart as findBeginDocument } from './preamble-utils'
+import { stripTexComments as stripComments } from './tex-comments'
+
 /**
  * TikZ/pgfplots figure externalization on top of the upstream `external` library (#82).
  *
@@ -51,33 +54,16 @@ export const PREAMBLE_SNAPSHOT_JOBNAME = '_preamble'
 
 const BEGIN_DOCUMENT = '\\begin{document}'
 
-/** Strip `%` comments (respecting `\%`) so detection ignores commented-out commands. */
-function stripComments(source: string): string {
-  if (!source.includes('%')) return source
-  return source.replace(/(^|[^\\])(\\\\)*%.*$/gm, (_m, pre, esc) => `${pre}${esc ?? ''}`)
-}
-
-/** Offset of the first uncommented `\begin{document}`, or -1. */
-export function findBeginDocument(source: string): number {
-  const re = /\\begin\{document\}/g
-  for (const m of source.matchAll(re)) {
-    const lineStart = source.lastIndexOf('\n', m.index) + 1
-    const before = source.slice(lineStart, m.index)
-    if (!/(^|[^\\])(\\\\)*%/.test(before)) return m.index
-  }
-  return -1
-}
+export { findBeginDocument }
 
 /** True when the preamble calls `\tikzexternalize` outside a comment. */
-export function documentExternalizes(source: string): boolean {
-  const at = findBeginDocument(source)
+export function documentExternalizes(source: string, at = findBeginDocument(source)): boolean {
   const preamble = stripComments(at >= 0 ? source.slice(0, at) : source)
   return /\\tikzexternalize\b/.test(preamble)
 }
 
 /** True when the preamble loads tikz or pgfplots (directly). */
-export function loadsTikz(source: string): boolean {
-  const at = findBeginDocument(source)
+export function loadsTikz(source: string, at = findBeginDocument(source)): boolean {
   const preamble = stripComments(at >= 0 ? source.slice(0, at) : source)
   return /\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{[^}]*\b(?:tikz|pgfplots)\b[^}]*\}/.test(
     preamble,
@@ -102,9 +88,10 @@ export function detectTikzExternalization(
 ): TikzExternalizationKind | null {
   const mode = documentExternalizationMode(source) ?? hostMode
   if (mode === 'off') return null
-  if (findBeginDocument(source) < 0) return null
-  if (documentExternalizes(source)) return 'document'
-  if (mode === 'auto' && loadsTikz(source)) return 'inject'
+  const at = findBeginDocument(source)
+  if (at < 0) return null
+  if (documentExternalizes(source, at)) return 'document'
+  if (mode === 'auto' && loadsTikz(source, at)) return 'inject'
   return null
 }
 

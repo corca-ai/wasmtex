@@ -1,6 +1,7 @@
 import type { TexliveFileEntry } from '../types'
 import { isAssetResponse } from './asset-response'
 import { readResponseWithProgress } from './fetch-gz'
+import { stripTexComments } from './tex-comments'
 import { PRELOAD_FILES } from './texlive-manifest'
 
 /** A response candidate, not a resolved TeX file. Installation must not create MEMFS aliases. */
@@ -25,7 +26,7 @@ const MATH_HINTS = PRELOAD_FILES.filter((entry) =>
 
 /** Literal declarations are hints only: TeX still chooses all branches and lookup candidates. */
 export function declaredTexFiles(source: string): TexliveFileEntry[] {
-  const code = source.replace(/(^|[^\\])(?:\\\\)*%[^\n]*/g, '$1')
+  const code = stripTexComments(source)
   const files: TexliveFileEntry[] = []
   const declarations =
     /\\(documentclass|LoadClass(?:WithOptions)?|usepackage|RequirePackage(?:WithOptions)?)\s*(?:\[[^\]]*\]\s*)?\{([^{}]*)\}/g
@@ -93,6 +94,7 @@ export async function prefetchTexliveResponses(
             throw new RangeError('Speculative response exceeds byte limit')
         },
         signal,
+        MAX_FILE_BYTES,
       )
     ).buffer
     if (!accepting() || data.byteLength > MAX_FILE_BYTES || bytes + data.byteLength > MAX_BYTES)

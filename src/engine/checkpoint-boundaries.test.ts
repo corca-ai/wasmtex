@@ -117,3 +117,10 @@ it('preserves exact UTF-16 offsets around block boundaries and unmatched tails',
     expect(firstDifference(source, `${head}!${source.slice(at + 1)}`)).toBe(at)
   }
 })
+
+it('finds active breaks after commented examples and escaped commands', () => {
+  const before = '% \\include{unfinished\r\n\\\\clearpage\n'
+  const source = before + '\\include {next.tex}'
+  expect(findPageBreaks(source)).toEqual([source.length])
+  expect([...includePositions(source)]).toEqual([['next', before.length]])
+})

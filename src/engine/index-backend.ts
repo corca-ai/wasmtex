@@ -32,8 +32,22 @@ export interface IndexStageRequest {
  * commented-out directive doesn't trigger detection.
  */
 export function detectIndexUse(source: string): boolean {
-  const code = stripTexComments(source)
-  return /\\makeindex\b/.test(code) && /\\printindex\b/.test(code)
+  return projectUsesIndex([source])
+}
+
+/** The commands may live in different files. The newline between sources
+ * terminates both a command name and any trailing comment. */
+export function projectUsesIndex(sources: readonly string[]): boolean {
+  let make = false
+  let print = false
+  for (const source of sources) {
+    if (!source.includes('\\makeindex') && !source.includes('\\printindex')) continue
+    const code = stripTexComments(source)
+    make ||= /\\makeindex\b/.test(code)
+    print ||= /\\printindex\b/.test(code)
+    if (make && print) return true
+  }
+  return false
 }
 
 /**

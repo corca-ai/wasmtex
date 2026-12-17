@@ -22,6 +22,7 @@ import { mergeTailSynctex } from '../synctex/synctex-merge'
 import { type SynctexData, SynctexParser } from '../synctex/synctex-parser'
 import type { CompileResult, CompilerRetentionStats, PdfPreviewParts } from '../types'
 import {
+  capturedPrefix,
   chooseBoundary,
   findPageBreaks,
   firstDifference,
@@ -58,8 +59,8 @@ export type PreviewIncrementalResult = Omit<IncrementalResult, 'pdf'> & {
 }
 
 interface Checkpoint {
-  /** Exact serialized head and input evidence; field boundaries are unambiguous. */
-  key: string
+  head: string
+  inputs: FileSet
   fmt: Uint8Array
   headPdf: Uint8Array
   headPageCount?: number
@@ -94,6 +95,16 @@ function commonSuffixLen(a: string, b: string, start: number): number {
   let i = a.length - 1
   let j = b.length - 1
   let n = 0
+  const block = 4096
+  while (
+    i - start + 1 >= block &&
+    j - start + 1 >= block &&
+    a.slice(i + 1 - block, i + 1) === b.slice(j + 1 - block, j + 1)
+  ) {
+    i -= block
+    j -= block
+    n += block
+  }
   while (i >= start && j >= start && a.charCodeAt(i) === b.charCodeAt(j)) {
     i--
     j--
@@ -113,6 +124,38 @@ function countNewlines(s: string): number {
 /** A LaTeX command-name character (the letters of `\ref`, `\subsection`, …). */
 function isCmdNameChar(c: string): boolean {
   return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c === '*'
+}
+
+// The common prefix can end *inside* an argument, after the command name.
+// Consume balanced groups once, skipping escaped delimiters and comment text.
+// A missing closer leaves the group open at the edit point.
+function argumentEnd(prefix: string, start: number): number {
+  const tokens = /\\[\s\S]|%[^\r\n]*|[{}\]]/g
+  tokens.lastIndex = start + 1
+  const optional = prefix[start] === '['
+  let depth = optional ? 0 : 1
+  for (let m = tokens.exec(prefix); m; m = tokens.exec(prefix)) {
+    if (m[0] === '{') depth++
+    if (m[0] === '}' && depth > 0 && --depth === 0 && !optional) return tokens.lastIndex
+    if (optional && m[0] === ']' && depth === 0) return tokens.lastIndex
+  }
+  return -1
+}
+
+function inSensitiveArgument(prefix: string): boolean {
+  if (!prefix.includes('\\')) return false
+  const command = new RegExp(LABEL_SENSITIVE_RE.source, 'g')
+  const group = /(?:\s|%[^\r\n]*)*(?:\*\s*)?[[{]/y
+  for (let m = command.exec(prefix); m; m = command.exec(prefix)) {
+    group.lastIndex = command.lastIndex
+    while (group.test(prefix)) {
+      const end = argumentEnd(prefix, group.lastIndex - 1)
+      if (end < 0) return true
+      command.lastIndex = end
+      group.lastIndex = end
+    }
+  }
+  return false
 }
 
 /** Did the edit add/remove label- or numbering-affecting markup between `prev` and
@@ -136,7 +179,30 @@ export function editTouchesLabels(prev: string, next: string): boolean {
   while (tail + extra < next.length && isCmdNameChar(next[tail + extra]!)) extra++
   const changedNew = next.slice(lo, tail + extra)
   const changedOld = prev.slice(lo, prev.length - shared + extra)
-  return LABEL_SENSITIVE_RE.test(changedNew) || LABEL_SENSITIVE_RE.test(changedOld)
+  return (
+    LABEL_SENSITIVE_RE.test(changedNew) ||
+    LABEL_SENSITIVE_RE.test(changedOld) ||
+    inSensitiveArgument(prev.slice(0, start))
+  )
+}
+
+/** Check both additions and removals without allocating a union of project paths. */
+export function projectTouchesLabels(previous: FileSet, files: FileSet, main: string): boolean {
+  for (const [path, next] of files) {
+    if (path === main) continue
+    const old = previous.get(path) ?? ''
+    if (old !== next && editTouchesLabels(old, next)) return true
+  }
+  for (const [path, old] of previous) {
+    if (path !== main && !files.has(path) && editTouchesLabels(old, '')) return true
+  }
+  return false
+}
+
+function sameInputs(a: FileSet, b: FileSet): boolean {
+  if (a.size !== b.size) return false
+  for (const [path, content] of a) if (b.get(path) !== content) return false
+  return true
 }
 
 export class IncrementalCompiler {
@@ -158,8 +224,8 @@ export class IncrementalCompiler {
   private lastFullSynctexBytes: Uint8Array | null = null
   private lastFullSynctex: SynctexData | null = null
   private readonly synctexParser = new SynctexParser()
-  private readonly checkpoints = new Map<string, Checkpoint>()
-  private readonly lru: string[] = []
+  private readonly checkpoints = new Set<Checkpoint>()
+  private generation = 0
 
   constructor(engine: WasmTexPdftexEngine, opts: IncrementalOptions = {}) {
     this.engine = engine
@@ -170,13 +236,13 @@ export class IncrementalCompiler {
 
   /** Forget all incremental state (call when the document/engine is swapped). */
   reset(): void {
+    this.generation++
     this.last = null
     this.lastFullSource = null
     this.lastFullFiles = null
     this.lastFullSynctexBytes = null
     this.lastFullSynctex = null
     this.checkpoints.clear()
-    this.lru.length = 0
   }
 
   /** Re-point the compiler at a new main file (and reset state). Without this the old
@@ -194,15 +260,28 @@ export class IncrementalCompiler {
     // Standalone API: ensure the engine FS has every project file (incl. chapters)
     // before we read from it (checkpoint build) or run a full compile. (The headless
     // compiler syncs files itself and calls tryIncremental/noteFull directly.)
-    await this.syncProjectFiles(source, files)
+    const generation = this.generation
+    await this.syncProjectFiles(source, files, generation)
+    this.assertCurrent(generation)
     const incr = await this.tryIncremental(source, files)
+    this.assertCurrent(generation)
     if (incr) return incr
     return this.full(source, files)
   }
 
-  private async syncProjectFiles(source: string, files: FileSet): Promise<void> {
+  private assertCurrent(generation: number): void {
+    if (generation !== this.generation) throw new Error('incremental compile superseded')
+  }
+
+  private async syncProjectFiles(
+    source: string,
+    files: FileSet,
+    generation: number,
+  ): Promise<void> {
     for (const [path, content] of files) {
-      if (path !== this.mainFile) await this.engine.writeFile(path, content)
+      if (path === this.mainFile) continue
+      await this.engine.writeFile(path, content)
+      this.assertCurrent(generation)
     }
     await this.engine.writeFile(this.mainFile, source)
   }
@@ -220,11 +299,11 @@ export class IncrementalCompiler {
       extractPreamble(prevMain)?.preamble !== extractPreamble(source)?.preamble
     ) {
       this.checkpoints.clear()
-      this.lru.length = 0
     }
+    this.generation++
     this.last = this.snapshot(source, files)
     this.lastFullSource = source
-    this.lastFullFiles = this.snapshot(source, files)
+    this.lastFullFiles = this.last
     this.lastFullSynctexBytes = synctex
     this.lastFullSynctex = null // parsed lazily on the first fast paint that needs it
   }
@@ -233,7 +312,10 @@ export class IncrementalCompiler {
   private async ensureLastFullSynctex(): Promise<SynctexData | null> {
     if (this.lastFullSynctex) return this.lastFullSynctex
     if (!this.lastFullSynctexBytes) return null
-    this.lastFullSynctex = await this.synctexParser.parse(this.lastFullSynctexBytes)
+    const generation = this.generation
+    const parsed = await this.synctexParser.parse(this.lastFullSynctexBytes)
+    if (this.generation !== generation) return null
+    this.lastFullSynctex = parsed
     return this.lastFullSynctex
   }
 
@@ -293,20 +375,19 @@ export class IncrementalCompiler {
     const plan = this.planFast(source, files)
     if (plan === null || (preview && this.changeTouchesLabels(plan.prevMain, source, files)))
       return null
+    const generation = this.generation
     try {
-      const { checkpoint, built } = await this.ensureCheckpoint(plan.headText, files)
+      const { checkpoint, built } = await this.ensureCheckpoint(source, plan.headText, files)
+      if (generation !== this.generation) return null
       const tail = await this.engine.compileFromCheckpoint(checkpoint.fmt, plan.tailText)
-      if (!tail.pdf || (tail.status !== 0 && tail.status !== 1)) return null
+      if (generation !== this.generation || !tail.pdf || (tail.status !== 0 && tail.status !== 1))
+        return null
       const pdf = preview
         ? createPdfPreviewParts([checkpoint.headPdf, tail.pdf])
         : await splicePdfs([checkpoint.headPdf, tail.pdf])
-      const final = !this.changeTouchesLabels(plan.prevMain, source, files)
-      const synctexData = await this.spliceTailSynctex(
-        checkpoint,
-        plan.headText,
-        tail.synctex,
-        files,
-      )
+      const final = preview || !this.changeTouchesLabels(plan.prevMain, source, files)
+      const synctexData = await this.spliceTailSynctex(checkpoint, plan.headText, tail.synctex)
+      if (generation !== this.generation) return null
       this.last = this.snapshot(source, files)
       return {
         pdf,
@@ -332,15 +413,14 @@ export class IncrementalCompiler {
     checkpoint: Checkpoint,
     headText: string,
     tailSynctex: Uint8Array | null,
-    files: FileSet,
   ): Promise<SynctexData | null> {
     if (!tailSynctex || this.lastFullSource == null) return null
     if (this.lastFullSource.slice(0, headText.length) !== headText) return null
-    // Every chapter the head bakes in must be byte-identical to the last full compile.
-    const prevFiles = this.lastFullFiles ?? new Map<string, string>()
-    for (const name of includePositions(headText).keys()) {
-      if (this.includedContent(name, files) !== this.includedContent(name, prevFiles)) return null
-    }
+    if (
+      !this.lastFullFiles ||
+      !sameInputs(checkpoint.inputs, this.headInputs(headText, this.lastFullFiles))
+    )
+      return null
     const head = await this.ensureLastFullSynctex()
     if (!head) return null
     const tail = await this.synctexParser.parse(tailSynctex)
@@ -392,13 +472,8 @@ export class IncrementalCompiler {
     if (boundary === null) return false
     const { headText } = splitAtBoundary(source, boundary)
     if (this.headSize(headText, files) < this.minHeadBytes) return false
-    const key = this.checkpointKey(headText, files)
-    if (this.checkpoints.has(key)) {
-      this.touch(key)
-      return false // already warm
-    }
     try {
-      const { built } = await this.ensureCheckpoint(headText, files)
+      const { built } = await this.ensureCheckpoint(source, headText, files)
       return built
     } catch {
       return false // build failure is non-fatal — the next real edit just falls back to full
@@ -423,12 +498,18 @@ export class IncrementalCompiler {
    *  command of any included file whose content changed since the last full compile. */
   private editOffset(prevMain: string, source: string, files: FileSet): number {
     let offset = firstDifference(prevMain, source)
-    if (files.size && this.last) {
-      const pos = includePositions(source)
+    if (this.last) {
+      let positions: Map<string, number> | undefined
+      const visit = (path: string) => {
+        positions ??= includePositions(source)
+        const at = this.includePosFor(path, positions)
+        if (at !== undefined && at < offset) offset = at
+      }
       for (const [path, content] of files) {
-        if (path === this.mainFile) continue
-        const at = this.includePosFor(path, pos)
-        if (at !== undefined && at < offset && this.last.get(path) !== content) offset = at
+        if (path !== this.mainFile && this.last.get(path) !== content) visit(path)
+      }
+      for (const path of this.last.keys()) {
+        if (path !== this.mainFile && !files.has(path)) visit(path)
       }
     }
     return offset
@@ -465,34 +546,36 @@ export class IncrementalCompiler {
   /** True if the main edit OR any changed included file touched labels/numbering. */
   private changeTouchesLabels(prevMain: string, source: string, files: FileSet): boolean {
     if (editTouchesLabels(prevMain, source)) return true
-    if (!this.last) return false
-    // Union of previous + current files so added/removed chapters are checked too.
-    const paths = new Set<string>([...this.last.keys(), ...files.keys()])
-    paths.delete(this.mainFile)
-    for (const path of paths) {
-      const prev = this.last.get(path) ?? ''
-      const next = files.get(path) ?? ''
-      if (prev !== next && editTouchesLabels(prev, next)) return true
-    }
-    return false
+    return !!this.last && projectTouchesLabels(this.last, files, this.mainFile)
   }
 
   private async ensureCheckpoint(
+    source: string,
     headText: string,
     files: FileSet,
   ): Promise<{ checkpoint: Checkpoint; built: boolean }> {
-    const key = this.checkpointKey(headText, files)
-    const cached = this.checkpoints.get(key)
-    if (cached) {
-      this.touch(key)
+    const inputs = this.headInputs(headText, files)
+    for (const cached of this.checkpoints) {
+      if (cached.head !== headText || !sameInputs(inputs, cached.inputs)) continue
+      this.checkpoints.delete(cached)
+      this.checkpoints.add(cached)
       return { checkpoint: cached, built: false }
     }
+    const generation = this.generation
     const { fmt, headPdf } = await this.engine.buildCheckpoint(headText)
+    this.assertCurrent(generation)
     if (!headPdf) throw new Error('checkpoint produced no head PDF')
-    const checkpoint: Checkpoint = { key, fmt, headPdf }
-    this.checkpoints.set(key, checkpoint)
-    this.touch(key)
-    this.evict()
+    const checkpoint: Checkpoint = {
+      head: capturedPrefix(source, headText.length),
+      inputs,
+      fmt,
+      headPdf,
+    }
+    this.checkpoints.add(checkpoint)
+    if (this.checkpoints.size > this.maxCheckpoints) {
+      const oldest = this.checkpoints.values().next().value
+      if (oldest) this.checkpoints.delete(oldest)
+    }
     return { checkpoint, built: true }
   }
 
@@ -500,29 +583,49 @@ export class IncrementalCompiler {
    *  includes (so an \include-only main file isn't mistaken for a tiny head). */
   private headSize(headText: string, files: FileSet): number {
     let size = headText.length
+    if (size >= this.minHeadBytes) return size
     for (const name of includePositions(headText).keys()) {
       size += this.includedContent(name, files).length
     }
     return size
   }
 
-  /** Key a checkpoint by its head text AND the content of the files the head can bake in —
-   *  so an early-chapter or head-asset edit invalidates exactly the checkpoints after it.
-   *  Folds in: (1) `\include`/`\input`/`\subfile` targets the head loads (basename-aware),
-   *  and (2) every non-.tex project file (images/data the head may `\includegraphics`), which
-   *  an include-name lookup can't see — without (2) a changed head asset reuses a stale head. */
-  private checkpointKey(headText: string, files: FileSet): string {
-    const names = [...includePositions(headText).keys()].sort()
-    const inc = names.map((n) => [n, this.includedContent(n, files)])
-    const assets: Array<[string, string]> = []
+  private indexInputs(files: FileSet, inputs: FileSet) {
+    const byName = new Map<string, string[]>()
     for (const [path, content] of files) {
-      if (path === this.mainFile || path.endsWith('.tex')) continue
-      assets.push([path, content])
+      if (path === this.mainFile) continue
+      if (!path.endsWith('.tex')) inputs.set(path, content)
+      else {
+        const base = path.slice(path.lastIndexOf('/') + 1, -4)
+        const paths = byName.get(base)
+        if (paths) paths.push(path)
+        else byName.set(base, [path])
+      }
     }
-    assets.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    // JSON preserves every UTF-16 unit and separates paths, contents and input groups.
-    // Delimiter joins and finite fingerprints cannot establish exact input equality.
-    return JSON.stringify([headText, inc, assets])
+    return byName
+  }
+
+  /** Keep references to immutable strings. Walk literal includes once per path,
+   * retaining every possible basename match and all non-TeX assets. */
+  private headInputs(head: string, files: FileSet): FileSet {
+    const inputs: FileSet = new Map()
+    const pending = [head]
+    const byName = this.indexInputs(files, inputs)
+    for (const text of pending) {
+      if (!byName.size) break
+      for (const name of includePositions(text).keys()) {
+        const base = name.slice(name.lastIndexOf('/') + 1)
+        const candidates = byName.get(base)
+        if (!candidates) continue
+        byName.delete(base)
+        for (const path of candidates) {
+          const content = files.get(path)!
+          inputs.set(path, content)
+          pending.push(content)
+        }
+      }
+    }
+    return inputs
   }
 
   private snapshot(source: string, files: FileSet): FileSet {
@@ -531,27 +634,12 @@ export class IncrementalCompiler {
     return m
   }
 
-  private touch(key: string): void {
-    const i = this.lru.indexOf(key)
-    if (i !== -1) this.lru.splice(i, 1)
-    this.lru.push(key)
-  }
-
-  private evict(): void {
-    while (this.lru.length > this.maxCheckpoints) {
-      const old = this.lru.shift()
-      if (old) this.checkpoints.delete(old)
-    }
-  }
-
   private async full(source: string, files: FileSet): Promise<IncrementalResult> {
     // Files are already on the engine FS (compile() called syncProjectFiles first).
+    const generation = this.generation
     const r: CompileResult = await this.engine.compile()
-    this.last = this.snapshot(source, files)
-    this.lastFullSource = source
-    this.lastFullFiles = this.snapshot(source, files)
-    this.lastFullSynctexBytes = r.synctex // head merge-base for the next fast paint
-    this.lastFullSynctex = null
+    this.assertCurrent(generation)
+    this.noteFull(source, files, r.synctex)
     return {
       pdf: r.pdf,
       log: r.log,

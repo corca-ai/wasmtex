@@ -201,9 +201,9 @@ describe('IncrementalCompiler — include-name resolution edge cases', () => {
     expect(r.incremental).toBe(true)
   })
 
-  it('treats an ambiguous basename include as empty content and still serves', async () => {
+  it('serves with multiple possible basename matches', async () => {
     // \input{intro} could resolve to a/intro.tex OR b/intro.tex — ambiguous, so includedContent
-    // refuses to guess and returns '' (folded into the checkpoint key as empty).
+    // refuses to guess and returns '' when estimating head size.
     const twins: FileSet = new Map([
       ['a/intro.tex', 'X'],
       ['b/intro.tex', 'Y'],

@@ -67,9 +67,9 @@ export type { EpsConversionRequest, EpsConverter } from './engine/eps-graphics'
 import type { HeapCheckpointCompiler, HeapCheckpointOptions } from './engine/heap-checkpoints'
 import { IncrementalCompiler, type PreviewIncrementalResult } from './engine/incremental'
 import {
-  detectIndexUse,
   INDEX_STAGE,
   type IndexStageRequest,
+  projectUsesIndex,
   runRemoteIndex,
 } from './engine/index-backend'
 import { WasmTexLuatexEngine } from './engine/luatex-engine'
@@ -1201,7 +1201,7 @@ export class WasmTexCompiler {
       const sources = this.projectSources()
       const wantSnapshot =
         !this.opts.disablePreambleSnapshot &&
-        !detectIndexUse(sources.join('\n')) &&
+        !projectUsesIndex(sources) &&
         !opensListInPreamble(sources)
       engine.setPreambleSnapshot(wantSnapshot)
     }
@@ -1220,7 +1220,7 @@ export class WasmTexCompiler {
     let result =
       (
         await this.operations.observe(
-          this.tryHeapResume(externalization, options?.incrementalPreparation),
+          this.tryHeapResume(externalization, listsChanged, options?.incrementalPreparation),
         )
       ).resume() ??
       (
@@ -1316,7 +1316,7 @@ export class WasmTexCompiler {
     let lists = await this.readLists(engine)
     return async () => {
       const next = (await this.operations.observe(this.readLists(engine))).resume()
-      const changed = next !== lists
+      const changed = next.some((value, i) => value !== lists[i])
       lists = next
       return changed && this.hasGeneratedLists()
     }
@@ -1331,13 +1331,12 @@ export class WasmTexCompiler {
     )
   }
 
-  /** The job's lists as one comparable value. */
-  private async readLists(engine: CompileEngine): Promise<string> {
+  /** Compare the fixed extension order directly, including missing lists. */
+  private async readLists(engine: CompileEngine): Promise<Array<string | null>> {
     const mainBase = this.jobBase
-    const lists = await Promise.all(
+    return Promise.all(
       LATEX_LIST_EXTENSIONS.map((extension) => engine.readFile(`${mainBase}.${extension}`)),
     )
-    return JSON.stringify(lists)
   }
 
   private async rerunSignature(result: CompileResult): Promise<string | null> {
@@ -1454,6 +1453,7 @@ export class WasmTexCompiler {
   /** Resume from a heap checkpoint when the edit allows an exact result; null otherwise. */
   private async tryHeapResume(
     externalization: TikzExternalizationKind | null,
+    listsChanged: () => Promise<boolean>,
     hint?: CompileOptions['incrementalPreparation'],
   ): Promise<CompileResult | null> {
     if (!this.heap?.enabled) return null
@@ -1468,7 +1468,19 @@ export class WasmTexCompiler {
         ),
       )
     ).resume()
-    if (!resume || !resume.final || !resume.result.pdf) return null
+    if (!resume?.result.pdf) return null
+    if (!resume.final) {
+      // Refresh local index and list inputs before the mandatory full pass.
+      // Keep external tools and progress callbacks on canonical work only.
+      if (resume.result.success && !externalization && !this.hasManagedEps()) {
+        ;(await this.operations.observe(this.maybeRunMakeindex(resume.result, true))).resume()
+        await listsChanged()
+      }
+      // An earlier prefix can contain references resolved against old aux data.
+      this.incremental?.reset()
+      this.heap.reset()
+      return null
+    }
     if (this.heap.resumeRecordsInputs) return resume.result
     // Older workers reopen the renamed recorder under its first name after a
     // restored heap, so the job's .fls lists only what was flushed before the
@@ -2768,8 +2780,6 @@ export class WasmTexCompiler {
     const mainEngine = this.engine
     if (!mainEngine) return false
     if (!result.success && !result.pdf) return false
-    const source = this.projectSources().join('\n')
-
     const mainBase = this.jobBase
     const outputPath = `${mainBase}.bbl`
     if (this.authoredOutput(outputPath)) return false
@@ -2785,6 +2795,7 @@ export class WasmTexCompiler {
 
     const bibFiles = this.collectBibFiles()
     const backend = this.opts.backends?.resolve(BIBER_STAGE) ?? null
+    const source = this.projectSources().join('\n')
     // biblatex-lite uses emitted data-list settings, with source sort hints as a fallback.
     const input = { control: `${detectBiblatexSort(source)}\n${bcf}`, files: bibFiles }
     if (this.matchesBibliographyRequest(outputPath, input, backend))
@@ -2907,11 +2918,11 @@ export class WasmTexCompiler {
    * pass only when the generated .ind differs. Authored .ind inputs stay authoritative.
    * @returns whether a changed `.ind` was injected (forces one more LaTeX pass).
    */
-  private async maybeRunMakeindex(result: CompileResult): Promise<boolean> {
+  private async maybeRunMakeindex(result: CompileResult, localOnly = false): Promise<boolean> {
     const mainEngine = this.engine
     if (!mainEngine) return false
     if (!result.success && !result.pdf) return false
-    if (!detectIndexUse(this.projectSources().join('\n'))) return false
+    if (!projectUsesIndex(this.projectSources())) return false
 
     const mainBase = this.jobBase
     const outputPath = `${mainBase}.ind`
@@ -2920,12 +2931,13 @@ export class WasmTexCompiler {
     if (idx === null) return false
     const registered = this.opts.backends?.resolve(INDEX_STAGE)
     const backend = registered?.location === 'server' ? registered : null
+    if (localOnly && backend) return false
     if (this.matchesIndexInput(outputPath, idx, backend))
       return this.reuseGeneratedOutput(outputPath)
     if (!idx.trim() && this.fs.readFile(outputPath) === null) return false
 
     // Removing the last entry must also remove the formerly generated index.
-    const ind = idx.trim() ? await this.buildIndex(mainBase, idx) : ''
+    const ind = idx.trim() ? await this.buildIndex(mainBase, idx, localOnly) : ''
     const observation: AuxiliaryDependencyObservation = {
       stage: 'index',
       projectInputs: [],
@@ -2954,7 +2966,13 @@ export class WasmTexCompiler {
     )
   }
 
-  private async buildIndex(mainBase: string, idx: string): Promise<string | null> {
+  private async buildIndex(
+    mainBase: string,
+    idx: string,
+    localOnly: boolean,
+  ): Promise<string | null> {
+    if (localOnly)
+      return (await this.operations.observe(this.runClientMakeindex(mainBase, idx))).resume()
     const request: IndexStageRequest = { idx }
     return (
       (await this.operations.observe(runRemoteIndex(this.opts.backends, request))).resume() ??

@@ -21,10 +21,10 @@
  *   follows up with a full compile, exactly as for #55.
  */
 import type { CompileResult, HeapCheckpointArm, HeapCheckpointRecord } from '../types'
-import { firstDifference, includePositions } from './checkpoint-boundaries'
+import { capturedPrefix, firstDifference, includePositions } from './checkpoint-boundaries'
 import { normalizeProjectDependencyPath } from './dependency-manifest'
-import { editTouchesLabels } from './incremental'
-import { extractPreamble } from './preamble-utils'
+import { editTouchesLabels, projectTouchesLabels } from './incremental'
+import { documentStart, extractPreamble } from './preamble-utils'
 
 /** Project text files (path → content), including the main file. */
 export type SourceSet = Map<string, string>
@@ -65,7 +65,7 @@ interface Checkpoint {
   /** Exact consumed prefix, ending at the start of `line`. Strings are immutable. */
   prefix: string
   /** Exact contents of project text files TeX had opened when it was taken. */
-  inputs: Map<string, string>
+  inputs: Map<string, string | undefined>
   /** Raw recorder reads; absent evidence cannot admit resource-sensitive resumes. */
   inputPaths: string[] | null
   inputsComplete: boolean
@@ -78,15 +78,6 @@ export interface HeapResumeResult {
   /** False when the edit touched labels/numbering and a full reconcile pass should follow. */
   final: boolean
   checkpointId: string
-}
-
-// In V8 a short slice can retain an entire obsolete version of a long document.
-// Join two nonempty pieces to materialize small heads. Bound the copy cost and
-// keep the exact UTF-16 units, including unpaired surrogates.
-function capturedPrefix(text: string, end: number): string {
-  if (text.length >= 256 * 1024 && end > 1 && end <= 64 * 1024)
-    return [text.slice(0, end - 1), text[end - 1]].join('')
-  return text.slice(0, end)
 }
 
 function matchesPrefix(text: string, prefix: string): boolean {
@@ -108,7 +99,7 @@ export function lineStartOffset(text: string, line: number): number {
 export function lineOfOffset(text: string, offset: number): number {
   let line = 1
   const end = Math.min(offset, text.length)
-  for (let i = 0; i < end; i++) if (text.charCodeAt(i) === 10) line++
+  for (let i = text.indexOf('\n'); i >= 0 && i < end; i = text.indexOf('\n', i + 1)) line++
   return line
 }
 
@@ -124,7 +115,22 @@ export function checkpointLineForEdit(
   minHeadBytes = 512,
   lineFallback = false,
 ): number | null {
-  const earliest = firstBodyLineOffset(source)
+  return checkpointForOffset(
+    source,
+    offset,
+    minHeadBytes,
+    lineFallback,
+    firstBodyLineOffset(source),
+  )
+}
+
+function checkpointForOffset(
+  source: string,
+  offset: number,
+  minHeadBytes: number,
+  lineFallback: boolean,
+  earliest: number | null,
+): number | null {
   if (earliest === null) return null
   if (offset < earliest + minHeadBytes) return null
   const currentLineStart = source.lastIndexOf('\n', Math.min(offset, source.length) - 1) + 1
@@ -145,8 +151,8 @@ export function checkpointLineForEdit(
 
 /** The parsed preamble already excludes commented document markers. */
 function firstBodyLineOffset(source: string): number | null {
-  const split = extractPreamble(source)
-  const newline = split ? source.indexOf('\n', split.preamble.length) : -1
+  const start = documentStart(source)
+  const newline = start >= 0 ? source.indexOf('\n', start) : -1
   return newline < 0 ? null : newline + 1
 }
 
@@ -252,7 +258,7 @@ export class HeapCheckpointCompiler {
 
   /** Forget a checkpoint the worker could not serve; the next full compile arms anew. */
   forget(id: string): void {
-    this.checkpoints.delete(id)
+    if (this.checkpoints.delete(id)) this.generation++
   }
 
   /** Select a prepared region before an edit, before its bytes are written. */
@@ -346,20 +352,22 @@ export class HeapCheckpointCompiler {
     hint?: { path: string; offset: number },
   ): HeapCheckpointArm[] {
     if (!this.enabled || this.maxCheckpoints < 1) return []
-    const offsets = this.fullCompileOffsets(source, extraOffset)
+    const earliest = firstBodyLineOffset(source)
+    const offsets = this.fullCompileOffsets(source, earliest, extraOffset)
     const arms: HeapCheckpointArm[] = []
     const local = this.armForSecondarySource(source, files, hint)
     if (local) arms.push(local)
     const seenLines = new Set<number>()
     for (const offset of offsets) {
       if (arms.length >= Math.min(this.maxCheckpoints, 64)) break
-      const line = checkpointLineForEdit(
+      const line = checkpointForOffset(
         source,
         offset,
         this.engine.supportsLineCheckpoints
           ? this.effectiveHeadFloor(source, files, offset)
           : this.minHeadBytes,
-        this.engine.supportsLineCheckpoints,
+        !!this.engine.supportsLineCheckpoints,
+        earliest,
       )
       if (line === null || seenLines.has(line)) continue
       seenLines.add(line)
@@ -404,7 +412,11 @@ export class HeapCheckpointCompiler {
     return null
   }
 
-  private fullCompileOffsets(source: string, extraOffset?: number): number[] {
+  private fullCompileOffsets(
+    source: string,
+    earliest: number | null,
+    extraOffset?: number,
+  ): number[] {
     const offsets: number[] = []
     if (extraOffset !== undefined) {
       offsets.push(extraOffset)
@@ -418,7 +430,7 @@ export class HeapCheckpointCompiler {
       const target = offsets[0] ?? source.length
       // Keep a proven state before early edits too, including the first body
       // paragraph. It shares the existing allowance and survives rerun planning.
-      const firstBody = this.minHeadBytes === 0 ? firstBodyLineOffset(source) : null
+      const firstBody = this.minHeadBytes === 0 ? earliest : null
       if (firstBody !== null) offsets.push(firstBody)
       const chapters = [...includePositions(source).values()].filter((offset) =>
         standaloneInputLine(source, source.lastIndexOf('\n', offset - 1) + 1),
@@ -430,6 +442,7 @@ export class HeapCheckpointCompiler {
   }
 
   private effectiveHeadFloor(source: string, files: SourceSet, offset: number): number {
+    if (this.minHeadBytes === 0) return 0
     let remaining = this.minHeadBytes
     const directory = this.mainFile.slice(0, this.mainFile.lastIndexOf('/') + 1)
     for (const name of includePositions(source.slice(0, offset)).keys()) {
@@ -443,6 +456,7 @@ export class HeapCheckpointCompiler {
 
   /** Record a finished full compile (or resume) and the checkpoints it took. */
   noteFull(source: string, files: SourceSet, result: CompileResult): void {
+    this.generation++
     this.last = new Map(files)
     this.last.set(this.mainFile, source)
     this.lastMain = source
@@ -479,8 +493,11 @@ export class HeapCheckpointCompiler {
     const diff = firstDifference(this.lastMain, source)
     const checkpoint = this.findValid(source, files, diff, undefined, acceptInputs)
     if (!checkpoint) return null
+    // A provisional pass still refreshes auxiliary state, but the following
+    // reconciliation must capture checkpoints against the updated inputs.
+    const final = !this.changeTouchesLabels(source, files)
     checkpoint.lastUsed = ++this.tick
-    const arms = this.armsForFullCompile(source, files, extraOffset, hint)
+    const arms = final ? this.armsForFullCompile(source, files, extraOffset, hint) : []
     const generation = this.generation
     const result = await this.engine.compileFromHeapCheckpoint(checkpoint.id, arms)
     if (generation !== this.generation) return null
@@ -489,7 +506,6 @@ export class HeapCheckpointCompiler {
       this.checkpoints.delete(checkpoint.id)
       return null
     }
-    const final = !this.changeTouchesLabels(source, files)
     this.noteFull(source, files, result)
     return { result, final, checkpointId: checkpoint.id }
   }
@@ -540,28 +556,22 @@ export class HeapCheckpointCompiler {
 
   private changeTouchesLabels(source: string, files: SourceSet): boolean {
     if (this.lastMain != null && editTouchesLabels(this.lastMain, source)) return true
-    if (!this.last) return false
-    for (const [path, content] of files) {
-      if (path === this.mainFile) continue
-      const prev = this.last.get(path)
-      if (prev !== undefined && prev !== content && editTouchesLabels(prev, content)) return true
-    }
-    return false
+    return !!this.last && projectTouchesLabels(this.last, files, this.mainFile)
   }
 
   private remember(source: string, files: SourceSet, record: HeapCheckpointRecord): void {
     const path = record.path
+    if (!Number.isSafeInteger(record.line) || record.line < 1) return
     if (!validSecondaryRecord(record, this.mainFile)) return
     const target = path ? files.get(path) : source
     if (target === undefined) return
     const start = lineStartOffset(target, record.line)
     if (start < 0) return
-    const inputs = new Map<string, string>()
+    const inputs = new Map<string, string | undefined>()
     for (const raw of record.inputs ?? []) {
       const path = projectPath(raw)
       if (!path || path === (record.path ?? this.mainFile)) continue
-      const content = files.get(path)
-      if (content !== undefined) inputs.set(path, content)
+      inputs.set(path, files.get(path))
     }
     this.checkpoints.set(record.id, {
       id: record.id,

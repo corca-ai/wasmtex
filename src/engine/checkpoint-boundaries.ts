@@ -8,50 +8,31 @@
  * changed character — so the head text is provably unchanged and its checkpoint valid.
  */
 
-// `\include{X}` is a page break too: it forces `\clearpage` before and after the file,
-// so a checkpoint can sit at an include boundary (the basis for multi-file incremental).
-const PAGE_BREAK_RE = /\\(?:clearpage|cleardoublepage|newpage)\b|\\include\{[^}]*\}/g
+import { activeCommands } from './tex-comments'
 
-/** Byte offsets just AFTER each explicit page-break command (so the head includes the
- *  command and thus ships its pages). Matches inside `%` comments are skipped. */
+/** UTF-16 offsets just after explicit page breaks, including complete includes. */
 export function findPageBreaks(source: string): number[] {
   const out: number[] = []
-  for (const m of source.matchAll(PAGE_BREAK_RE)) {
-    const idx = m.index
-    const lineStart = source.lastIndexOf('\n', idx - 1) + 1
-    if (hasUnescapedPercent(source.slice(lineStart, idx))) continue // commented out
-    out.push(idx + m[0].length)
-  }
+  activeCommands(
+    source,
+    /%|\\(?:clearpage|cleardoublepage|newpage)\b|\\include[ \t]*\{[^{}%\r\n]+\}/g,
+    (m) => {
+      out.push(m.index + m[0].length)
+      return true
+    },
+  )
   return out
 }
 
-const INCLUDE_RE = /\\(?:include|input|subfile)\{([^}]+)\}/g
-
-/** Map each `\include`/`\input`/`\subfile` target name (without `.tex`) to the byte
- *  offset of its command in `source` — first occurrence wins. Used to translate "which
- *  included file changed" into an edit position for boundary selection. */
+/** First active command offset per literal input name, without the .tex suffix. */
 export function includePositions(source: string): Map<string, number> {
   const out = new Map<string, number>()
-  for (const m of source.matchAll(INCLUDE_RE)) {
-    const idx = m.index
-    const lineStart = source.lastIndexOf('\n', idx - 1) + 1
-    if (hasUnescapedPercent(source.slice(lineStart, idx))) continue
+  activeCommands(source, /%|\\(?:include|input|subfile)[ \t]*\{([^{}%\r\n]+)\}/g, (m) => {
     const name = m[1]!.trim().replace(/\.tex$/, '')
-    if (!out.has(name)) out.set(name, idx)
-  }
+    if (!out.has(name)) out.set(name, m.index)
+    return true
+  })
   return out
-}
-
-/** True if `line` contains a real comment `%` — one not escaped as `\%` (an even run
- *  of preceding backslashes leaves the `%` active). */
-function hasUnescapedPercent(line: string): boolean {
-  for (let i = 0; i < line.length; i++) {
-    if (line[i] !== '%') continue
-    let backslashes = 0
-    for (let j = i - 1; j >= 0 && line[j] === '\\'; j--) backslashes++
-    if (backslashes % 2 === 0) return true
-  }
-  return false
 }
 
 /** First index at which `a` and `b` differ; if one is a prefix of the other, the
@@ -104,4 +85,13 @@ export function hashString(str: string): string {
     h = ((h << 5) - h + str.charCodeAt(i)) | 0
   }
   return (h >>> 0).toString(36)
+}
+
+// In V8 a short slice can retain an entire obsolete version of a long document.
+// Join two nonempty pieces to materialize small heads. Bound the copy cost and
+// keep the exact UTF-16 units, including unpaired surrogates.
+export function capturedPrefix(text: string, end: number): string {
+  if (text.length >= 256 * 1024 && end > 1 && end <= 64 * 1024)
+    return [text.slice(0, end - 1), text[end - 1]].join('')
+  return text.slice(0, end)
 }

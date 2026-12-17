@@ -41,6 +41,8 @@ export type FileSet = Map<string, string>;
  *  seen, while an unchanged label merely *near* the edit does not force a needless full
  *  reconcile. */
 export declare function editTouchesLabels(prev: string, next: string): boolean;
+/** Check both additions and removals without allocating a union of project paths. */
+export declare function projectTouchesLabels(previous: FileSet, files: FileSet, main: string): boolean;
 export declare class IncrementalCompiler {
     private readonly engine;
     private readonly maxCheckpoints;
@@ -61,7 +63,7 @@ export declare class IncrementalCompiler {
     private lastFullSynctex;
     private readonly synctexParser;
     private readonly checkpoints;
-    private readonly lru;
+    private generation;
     constructor(engine: WasmTexPdftexEngine, opts?: IncrementalOptions);
     /** Forget all incremental state (call when the document/engine is swapped). */
     reset(): void;
@@ -73,6 +75,7 @@ export declare class IncrementalCompiler {
      *  that own a richer compile pipeline (bibtex/rerun) should instead call
      *  {@link tryIncremental} and {@link noteFull}. */
     compile(source: string, files?: FileSet): Promise<IncrementalResult>;
+    private assertCurrent;
     private syncProjectFiles;
     /**
      * Record that the host performed a full compile (updating `main.aux`), so the next edit diffs
@@ -142,14 +145,10 @@ export declare class IncrementalCompiler {
     /** Effective head content size: the main-source prefix plus the bytes of the files it
      *  includes (so an \include-only main file isn't mistaken for a tiny head). */
     private headSize;
-    /** Key a checkpoint by its head text AND the content of the files the head can bake in —
-     *  so an early-chapter or head-asset edit invalidates exactly the checkpoints after it.
-     *  Folds in: (1) `\include`/`\input`/`\subfile` targets the head loads (basename-aware),
-     *  and (2) every non-.tex project file (images/data the head may `\includegraphics`), which
-     *  an include-name lookup can't see — without (2) a changed head asset reuses a stale head. */
-    private checkpointKey;
+    private indexInputs;
+    /** Keep references to immutable strings. Walk literal includes once per path,
+     * retaining every possible basename match and all non-TeX assets. */
+    private headInputs;
     private snapshot;
-    private touch;
-    private evict;
     private full;
 }
