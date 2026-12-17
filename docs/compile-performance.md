@@ -86,6 +86,37 @@ records lower Linux Chromium book-edit time and sampled RSS, plus a retained
 WebKit warm-edit cost with checkpoints enabled. These results do not change a
 host's checkpoint admission policy or establish universal browser savings.
 
+## SDK checkpoint selection in 0.1.6
+
+The macOS arm64 comparison used Node 24.22.1 and Chromium 145.0.7632.6.
+Run `node --expose-gc scripts/bench-checkpoint-source-retention.mjs` with
+the built heap-checkpoints module of either SDK. At capture 100 with 16 short
+prefixes of different 1 MiB versions, external allocations dropped from
+20,288,319 to 4,559,679 bytes in both pairs. Node heap grew about 24 KiB.
+This is a retained-string workload. The engine heap budget is unchanged.
+
+For the browser probes, place the prior SDK's lib directory at `report/baseline`
+and run `node scripts/bench-checkpoint-selection.mjs`. On a 1 MiB chapter with
+16 candidate checkpoints, median Chromium selection took 2.77–2.78 ms before
+and 0.16–0.17 ms after. Locating a final-unit edit took 1.20–1.22 ms before
+and 0.08 ms after. WebKit and Firefox returned the same selections and offsets.
+Firefox selection moved from 0.1 to 0.1–0.2 ms at the available clock resolution.
+
+The annual browser comparison used the committed 0.1.5 and candidate 0.1.6
+libraries in baseline/candidate/candidate/baseline order with the same warmed
+mirror cache. Run `scripts/bench-book-edits.mjs` with the corresponding
+`--sdk-entry`, the annual assets and mirror from the [SIMD record](history/checkpoint-simd-2026-12.md),
+`--chapters 24 --sections 24 --checkpoints 16 --checkpoint-mib 192 --repetitions 5`.
+All 48 samples agreed per year and edit on normalized PDF, auxiliary outputs,
+errors, pass count and retained bytes, with no upstream misses.
+
+| Year | Initial wall time in ms | Mean warm edit per run in ms |
+| --- | --- | --- |
+| 2025 | 5505 / 5144 / 5081 / 5069 | 1578 / 1468 / 1459 / 1456 |
+| 2026 | 5286 / 5548 / 5174 / 5135 | 1493 / 1502 / 1473 / 1479 |
+
+Host load varied. These timings establish no whole-book speedup.
+
 ## Continuous page-prefix preview
 
 The [October qualification record](history/page-preview-2026-10.md) records

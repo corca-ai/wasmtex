@@ -11,6 +11,14 @@ breaking changes are called out under **Changed** with a ⚠️ marker.
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-17
+
+### Changed
+
+- Compare unchanged text in blocks when locating edits. Select chapter checkpoints
+  in one pass and limit the source storage retained by short prefixes of large files.
+  Public APIs, engines, format bytes and package mirrors remain unchanged.
+
 ## [0.1.5] - 2026-12-03
 
 ### Fixed
@@ -486,7 +494,8 @@ real-time PDF preview.
 - Licensing & compliance tooling: per-version license manifests, SBOM generation,
   corresponding-source archives, and release-notice gates.
 
-[Unreleased]: https://github.com/corca-ai/wasmtex/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/corca-ai/wasmtex/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.6
 [0.1.5]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.5
 [0.1.4]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.4
 [0.1.3]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.3

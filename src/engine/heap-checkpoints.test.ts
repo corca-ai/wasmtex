@@ -551,3 +551,30 @@ it('arms a secondary paragraph only on capable workers and keeps main-line arms 
   expect(arms.some((cp) => cp.path === 'chapter.tex' && cp.line === 3)).toBe(true)
   expect(arms.some((cp) => cp.path === undefined)).toBe(true)
 })
+
+it('selects the first longest valid chapter prefix and rejects a changed UTF-16 unit', () => {
+  const hc = new HeapCheckpointCompiler(new FakeEngine(), { minHeadBytes: 0 })
+  const chapter = `a\n\ud800\r\n${'x'.repeat(262144)}`
+  const files = new Map([
+    ['main.tex', DOC],
+    ['a.tex', chapter],
+  ])
+  const records = [2, 3, 3, 2].map((line, index) => ({
+    id: String(index),
+    path: 'a.tex',
+    line,
+    bytes: 100,
+    ms: 0,
+    inputs: ['/work/main.tex', '/work/a.tex'],
+    inputsComplete: true,
+    prefixSafe: true,
+  }))
+  hc.noteFull(DOC, files, checkpointResult(records))
+  const select = (offset: number) => hc.previewCheckpointForEdit(DOC, files, 'a.tex', offset)
+  expect(select(5)).toBe('1')
+  expect(select(4)).toBe('0')
+  files.set('a.tex', chapter.replace('\ud800', '\ud801'))
+  expect(select(5)).toBe('0')
+  hc.invalidateFile('a.tex', files.get('a.tex'))
+  expect(hc.held.map(({ id }) => id)).toEqual(['0', '3'])
+})

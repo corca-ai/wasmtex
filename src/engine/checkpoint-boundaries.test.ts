@@ -108,3 +108,12 @@ describe('hashString (#55)', () => {
     expect(hashString('abc')).not.toBe(hashString('abd'))
   })
 })
+
+it('preserves exact UTF-16 offsets around block boundaries and unmatched tails', () => {
+  const source = `${'a'.repeat(4095)}\ud800\udc00${'x'.repeat(9000)}`
+  for (const at of [0, 4095, 4096, 4097, 8192, 12289, source.length]) {
+    const head = source.slice(0, at)
+    expect(firstDifference(source, head)).toBe(at)
+    expect(firstDifference(source, `${head}!${source.slice(at + 1)}`)).toBe(at)
+  }
+})

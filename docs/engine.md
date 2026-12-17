@@ -640,7 +640,12 @@ See [Checkpoint engine build](engine-build.md#checkpoint-engine-build-wasmtex-pd
 
 The SDK validates consumed prefixes and observed text inputs by exact string
 equality, not content fingerprints. Edits and resets invalidate pending resume
-results.
+results. Chapter selection keeps the first longest admissible prefix. A prefix
+of at most 64 Ki UTF-16 units in a document of at least 256 Ki units is materialized
+from two pieces when it spans at least two units. This bounds the explicit copy
+and lets V8 release obsolete suffixes. Other engine implementations can choose
+their own string storage. Locating the first changed unit skips equal 4,096-unit
+blocks, then searches the first differing block or trailing partial block.
 
 The checkpoint controller reserves its Asyncify buffer before capturing the
 initial heap. Every full reset therefore retains the allocator's ownership of

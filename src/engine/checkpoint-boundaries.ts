@@ -57,8 +57,13 @@ function hasUnescapedPercent(line: string): boolean {
 /** First index at which `a` and `b` differ; if one is a prefix of the other, the
  *  shorter length. Equal strings return their length. */
 export function firstDifference(a: string, b: string): number {
+  if (a === b) return a.length
   const n = Math.min(a.length, b.length)
   let i = 0
+  // Skip identical spans with native string comparison before locating the
+  // exact UTF-16 offset within the first different block.
+  const block = 4096
+  while (i + block <= n && a.slice(i, i + block) === b.slice(i, i + block)) i += block
   while (i < n && a.charCodeAt(i) === b.charCodeAt(i)) i++
   return i
 }
