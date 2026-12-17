@@ -80,6 +80,19 @@ export interface HeapResumeResult {
   checkpointId: string
 }
 
+// In V8 a short slice can retain an entire obsolete version of a long document.
+// Join two nonempty pieces to materialize small heads. Bound the copy cost and
+// keep the exact UTF-16 units, including unpaired surrogates.
+function capturedPrefix(text: string, end: number): string {
+  if (text.length >= 256 * 1024 && end > 1 && end <= 64 * 1024)
+    return [text.slice(0, end - 1), text[end - 1]].join('')
+  return text.slice(0, end)
+}
+
+function matchesPrefix(text: string, prefix: string): boolean {
+  return text.slice(0, prefix.length) === prefix
+}
+
 /** 0-based offset of the start of 1-based `line` in `text`, or -1 when past the end. */
 export function lineStartOffset(text: string, line: number): number {
   if (line <= 1) return 0
@@ -261,14 +274,12 @@ export class HeapCheckpointCompiler {
       return undefined
     if (path === this.mainFile)
       return this.findValid(source, files, offset, undefined, undefined, true)?.id
-    const local = [...this.checkpoints.values()]
-      .filter(
-        (cp) =>
-          cp.path === path &&
-          this.covers(cp, source, files, source.length) &&
-          cp.prefix.length <= offset,
-      )
-      .sort((a, b) => b.prefix.length - a.prefix.length)[0]
+    let local: Checkpoint | undefined
+    for (const cp of this.checkpoints.values()) {
+      if (cp.path !== path || cp.prefix.length > offset) continue
+      if (local && cp.prefix.length <= local.prefix.length) continue
+      if (this.covers(cp, source, files, source.length)) local = cp
+    }
     if (local) return local.id
     const checkpoint = this.findValid(
       source,
@@ -302,7 +313,7 @@ export class HeapCheckpointCompiler {
       if (
         checkpoint.path === path &&
         typeof content === 'string' &&
-        content.startsWith(checkpoint.prefix)
+        matchesPrefix(content, checkpoint.prefix)
       )
         continue
       if (
@@ -514,7 +525,7 @@ export class HeapCheckpointCompiler {
     if (!cp.path && cp.prefix.length > editOffset) return false
     // An exact prefix preserves its newlines too, so the captured line start
     // needs no rescan. Do not substitute a fingerprint for this proof.
-    if (!target.startsWith(cp.prefix)) return false
+    if (!matchesPrefix(target, cp.prefix)) return false
     if (cp.path && cp.inputs.get(this.mainFile) !== source) return false
     return this.inputsMatch(cp, files)
   }
@@ -556,7 +567,7 @@ export class HeapCheckpointCompiler {
       id: record.id,
       ...(path ? { path } : {}),
       line: record.line,
-      prefix: target.slice(0, start),
+      prefix: capturedPrefix(target, start),
       inputs,
       inputPaths: record.inputs ? [...record.inputs] : null,
       inputsComplete: record.inputsComplete === true,
