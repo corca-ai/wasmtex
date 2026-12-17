@@ -11,6 +11,20 @@ breaking changes are called out under **Changed** with a ⚠️ marker.
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-18
+
+### Changed
+
+- Prepare fewer heap checkpoints during focused book edits. Preserve the
+  current chapter and body start, sample up to three other boundaries and
+  prepare a return to the previous chapter when editing earlier text.
+  Switching chapters can replay a longer prefix when a boundary is absent.
+
+### Fixed
+
+- Locate literal chapter commands before using a text match for cursor
+  preparation, including paths written with an explicit `.tex` extension.
+
 ## [0.1.7] - 2026-12-18
 
 ### Changed
@@ -511,7 +525,8 @@ real-time PDF preview.
 - Licensing & compliance tooling: per-version license manifests, SBOM generation,
   corresponding-source archives, and release-notice gates.
 
-[Unreleased]: https://github.com/corca-ai/wasmtex/compare/v0.1.7...HEAD
+[Unreleased]: https://github.com/corca-ai/wasmtex/compare/v0.1.8...HEAD
+[0.1.8]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.8
 [0.1.7]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.7
 [0.1.6]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.6
 [0.1.5]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.5

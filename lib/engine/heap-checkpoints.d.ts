@@ -65,6 +65,7 @@ export declare class HeapCheckpointCompiler {
     /** Sources at the last full compile (the diff baseline for edits and placement). */
     private last;
     private lastMain;
+    private recentChapters;
     private seq;
     private tick;
     /** Invalidate in-flight resume results without reusing an earlier generation. */
@@ -103,6 +104,8 @@ export declare class HeapCheckpointCompiler {
     }): HeapCheckpointArm[];
     private armForSecondarySource;
     private fullCompileOffsets;
+    private chapterPlan;
+    private focusedChapter;
     private effectiveHeadFloor;
     /** Record a finished full compile (or resume) and the checkpoints it took. */
     noteFull(source: string, files: SourceSet, result: CompileResult): void;

@@ -48,7 +48,11 @@ const normalizedPdfHash = (bytes) =>
 const files = {}
 const project = arg('project')
 const mainFile = arg('main', 'main.tex')
-const editPath = arg('edit', 'chapters/ch6.tex')
+const editPaths = arg('edit-paths')?.split(',') ?? [arg('edit', 'chapters/ch6.tex')]
+const withHint = !process.argv.includes('--no-hint')
+const editPath = editPaths[0]
+if (editPaths.length > 1 && pageLimit)
+  throw new Error('Chapter switching requires canonical compiles without --page-limit')
 const from = arg('from', 'Every function')
 const to = arg('to', 'Each  function')
 if (!from || !to || from === to) throw new Error('--from and --to must differ')
@@ -97,7 +101,7 @@ if (project) {
         `@article{ref${k},\n  author = {Author ${k} and Writer ${k + 1}},\n  title = {On structure ${k}},\n  journal = {Journal of Composition},\n  year = {${1990 + (k % 30)}},\n  volume = {${k + 1}},\n  pages = {${k * 10 + 1}--${k * 10 + 9}}\n}`,
     ).join('\n\n')
 }
-if (!(mainFile in files) || !files[editPath]?.includes(from))
+if (!(mainFile in files) || editPaths.some((path) => !files[path]?.includes(from)))
   throw new Error('Missing main document, edit file, or --from text')
 const inputs = Object.fromEntries(
   Object.entries(files).map(([path, content]) => [path, hash(content)]),
@@ -201,6 +205,8 @@ const report = {
   synthetic: project ? undefined : process.argv.slice(2).join(' '),
   mainFile,
   editPath,
+  editPaths,
+  withHint,
   from,
   to,
   inputs,
@@ -286,9 +292,14 @@ try {
             return result
           }
         }
+        const edited = new Set()
         for (let index = 0; index <= input.repetitions; index++) {
           if (index > 0) {
-            const [before, after] = index % 2 ? [input.from, input.to] : [input.to, input.from]
+            input.editPath = input.editPaths[(index - 1) % input.editPaths.length]
+            const undo = edited.has(input.editPath)
+            const [before, after] = undo ? [input.to, input.from] : [input.from, input.to]
+            if (undo) edited.delete(input.editPath)
+            else edited.add(input.editPath)
             input.files[input.editPath] = input.files[input.editPath].replace(before, after)
             compiler.setFile(input.editPath, input.files[input.editPath])
           }
@@ -304,12 +315,14 @@ try {
           passes = []
           const start = performance.now()
           const canonical = Promise.race([
-            compiler.compile({
+            compiler.compile(input.withHint ? {
               incrementalPreparation: {
                 path: input.editPath,
-                offset: input.files[input.editPath].indexOf(index % 2 ? input.to : input.from),
+                offset: input.files[input.editPath].indexOf(
+                  edited.has(input.editPath) ? input.to : input.from,
+                ),
               },
-            }),
+            } : {}),
             new Promise((_, reject) => {
               timer = setTimeout(() => reject(new Error('Compile exceeded 10 minutes')), 600_000)
             }),
@@ -346,6 +359,7 @@ try {
           await globalThis.saveBookSample({
             index,
             cold: index === 0,
+            editPath: input.editPath,
             wallMs,
             forkSetup, previews, retention: result.heapCheckpointRetention,
             passes,
@@ -365,6 +379,8 @@ try {
       files,
       mainFile,
       editPath,
+      editPaths,
+      withHint,
       from,
       to,
       repetitions,
