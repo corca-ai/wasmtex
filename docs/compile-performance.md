@@ -289,10 +289,13 @@ and [2026-a67ed2c033d192f0](https://github.com/corca-ai/wasmtex/releases/tag/eng
 They retain the original format-generation provenance and immutable mirrors.
 The [December qualification](history/checkpoint-memory-2026-12.md#final-corrected-candidate-2026-12-02)
 records exact artifact identities, the then-current 107,000-byte controller ceiling and measured costs.
-The selected SIMD successors are `2025-8c6e06bfa485b81a` and
+The previous SIMD successors are `2025-8c6e06bfa485b81a` and
 `2026-6890bd20ebd9bc85`; the [SIMD qualification](history/checkpoint-simd-2026-12.md)
 records their preserved formats/mirrors, 110,000-byte controller ceiling,
 source identities and measured tradeoffs.
+The current engines `2025-575bb3880bda8fe6` and `2026-53edf88d59201c85`
+support direct preview transfer and bounded restore scans. See the
+[annual qualification](history/checkpoint-transfer-2026-12.md).
 `scripts/engine-release-components.json` owns the selected workflow runs;
 artifact manifests and receipts own the released file identities. Do not infer
 the current release from a historical benchmark's asset directory.
