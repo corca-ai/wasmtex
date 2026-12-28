@@ -21,7 +21,11 @@ test('same-origin format reuse preserves exact receipt bytes and still verifies 
     const bytes = JSON.stringify(receipt, null, 4) + '\n'
     writeFileSync(join(assets, file), bytes)
     cpSync(assets, formats, { recursive: true })
-    const run = () => spawnSync(process.execPath, ['scripts/reuse-engine-formats.mjs', '--year', '2025', '--assets', assets, '--formats', formats, '--family', 'luahbtex'], { encoding: 'utf8' })
+    const run = (...extra) => spawnSync(process.execPath, ['scripts/reuse-engine-formats.mjs', '--year', '2025', '--assets', assets, '--formats', formats, '--family', 'luahbtex', ...extra], { encoding: 'utf8' })
+    const unknown = run('--published-run', '123')
+    assert.notEqual(unknown.status, 0)
+    assert.match(unknown.stderr, /No pinned format generation/)
+    assert.equal(readFileSync(join(assets, file), 'utf8'), bytes)
     const valid = run()
     assert.equal(valid.status, 0, valid.stderr)
     assert.equal(readFileSync(join(assets, file), 'utf8'), bytes)
