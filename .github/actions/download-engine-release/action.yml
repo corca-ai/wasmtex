@@ -76,10 +76,13 @@ runs:
       run: |
         while IFS=$'\t' read -r family run_id artifact; do
           format_inputs="$(mktemp -d)"
-          gh run download "$run_id" --repo "$GITHUB_REPOSITORY" \
-            --name "$artifact" --dir "$format_inputs"
+          fallback=()
+          if ! gh run download "$run_id" --repo "$GITHUB_REPOSITORY" \
+            --name "$artifact" --dir "$format_inputs"; then
+            fallback=(--published-run "$run_id")
+          fi
           node scripts/reuse-engine-formats.mjs --year "$TEXLIVE_YEAR" \
-            --assets "$DESTINATION" --formats "$format_inputs" --family "$family"
+            --assets "$DESTINATION" --formats "$format_inputs" --family "$family" "${fallback[@]}"
           rm -rf "$format_inputs"
         done < <(
           jq -r --arg year "$TEXLIVE_YEAR" \
