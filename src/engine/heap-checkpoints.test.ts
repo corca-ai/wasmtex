@@ -236,6 +236,80 @@ describe('exact checkpoint source evidence', () => {
     }
   })
 
+  it('captures repeated and earlier lines after misses, across successive sources', () => {
+    const hc = new HeapCheckpointCompiler(new FakeEngine(), { maxCheckpoints: 8 })
+    for (const source of ['x\n\ny\n', 'longer\nsecond\nthird\n']) {
+      const records = [3, 99, 2, 2, 4].map((line, i) => ({
+        line,
+        id: String(i),
+        bytes: 1,
+        ms: 0,
+        inputs: [],
+      }))
+      hc.noteFull(source, new Map(), checkpointResult(records))
+      expect(hc.held.map((c) => c.id)).toEqual(['0', '2', '3', '4'])
+      for (const [line, expected] of [
+        [2, '2'],
+        [3, '0'],
+        [4, '4'],
+      ] as const) {
+        const at = lineStartOffset(source, line)
+        expect(hc.previewCheckpoint(`${source.slice(0, at)}!`, new Map())).toBe(expected)
+      }
+    }
+  })
+
+  it('preserves raw read order and refreshes equal recorder lists in later compiles', async () => {
+    const hc = new HeapCheckpointCompiler(new FakeEngine())
+    const files = new Map([['read.tex', 'old']])
+    const lists = [
+      ['main.tex', 'read.tex'],
+      ['main.tex', 'read.tex'],
+      ['read.tex', 'main.tex'],
+    ]
+    const result = checkpointResult(
+      lists.map((inputs, i) => ({
+        id: String(i),
+        line: 2,
+        bytes: 1,
+        ms: 0,
+        inputs,
+      })),
+    )
+    for (const value of ['old', 'new']) {
+      files.set('read.tex', value)
+      hc.noteFull(main, files, result)
+      const seen: string[][] = []
+      await hc.tryResume(main, files, (paths) => {
+        seen.push([...paths])
+        return false
+      })
+      expect(seen).toEqual(lists)
+      files.set('read.tex', 'changed')
+      expect(hc.previewCheckpoint(main, files)).toBeUndefined()
+    }
+  })
+
+  it('isolates recorder evidence from callback writes across forks', async () => {
+    const { hc, files } = prepared()
+    const child = hc.cloneForEngine(new FakeEngine())
+    let seen: string[] = []
+    await hc.tryResume(main, files, (paths) => {
+      seen = [...paths]
+      Reflect.set(paths, 0, 'changed')
+      return false
+    })
+    expect(seen.length).toBeGreaterThan(0)
+    for (const branch of [hc, child]) {
+      const reads: string[][] = []
+      await branch.tryResume(main, files, (paths) => {
+        reads.push([...paths])
+        return false
+      })
+      expect(reads).toEqual([seen])
+    }
+  })
+
   it('keeps cloned evidence independent when the parent drops a changed input', () => {
     const { hc, files } = prepared()
     const child = hc.cloneForEngine(new FakeEngine())

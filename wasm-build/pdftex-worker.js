@@ -89,8 +89,12 @@ Module["preRun"] = function() {
 // After WASM initialization completes, snapshot the heap memory and notify
 // the host that the engine is ready.
 Module["postRun"] = function() {
-    if (hcSupported()) hcEnsureDataBuffer();
-    self.postMessage({ "result": "ok", "transportPrefetch": true, "heapCheckpoints": hcSupported(), "lineCheckpoints": hcSupported(), "fileCheckpoints": hcSupported(), "sharedCheckpoints": hcSupported(), "pagePreview": typeof _setPreviewPageLimit === "function", "pagePreviewFallback": hcSupported(), "resumeRecorder": hcSupported(), "pagePreviewFork": hcSupported() && typeof _setPreviewPageLimit === "function" });
+    var heap = hcSupported(), preview = typeof _setPreviewPageLimit === "function";
+    if (heap) hcEnsureDataBuffer();
+    self.postMessage({ result: "ok", transportPrefetch: true, heapCheckpoints: heap,
+        lineCheckpoints: heap, fileCheckpoints: heap, sharedCheckpoints: heap,
+        pagePreview: preview, pagePreviewFallback: heap, resumeRecorder: heap,
+        pagePreviewFork: heap && preview, previewChannel: typeof MessagePort === "function" });
     self.initmem = dumpHeapMemory();
 };
 
@@ -143,7 +147,7 @@ function restoreHeapMemory() {
     // stack frames). This causes "Command already defined" / "Can be used only
     // in preamble" / "text input levels exceeded" on subsequent compiles.
     if (dst.length > self.initmem.length) {
-        hcClearMemory(dst, self.initmem.length);
+        hcClearMemory(dst, self.initmem.length, dst.length, hcMemoryScanner());
     }
     return performance.now() - started;
 }
@@ -1408,7 +1412,11 @@ self["onmessage"] = function(ev) {
     if (cmd === "exportpagepreview") {
         exportPagePreviewRoutine(data);
     } else if (cmd === "importpagepreview") {
-        importPagePreviewRoutine(data);
+        var port = data.previewPort;
+        if (port) {
+            port.onmessage = function(e) { port.close(); importPagePreviewRoutine(e.data); };
+            port.onmessageerror = function() { port.close(); importPagePreviewRoutine(null); };
+        } else importPagePreviewRoutine(data.previewState);
     } else if (self._pagePreviewOnly && (cmd === "compilelatex" || cmd === "compileheapcheckpoint" || cmd === "compileformat")) {
         self.postMessage({ "result": "failed", "cmd": "compile", "log": "A page-preview fork cannot compile a canonical document" });
     } else if (cmd === "compilepagepreview") {
@@ -1669,36 +1677,49 @@ function exportPagePreviewRoutine(data) {
             if (FS.isDir(stat.mode)) count(path); else cacheBytes += stat.size;
         });
     })(TEXCACHEROOT);
-    if (fallback && fallback !== snap && fallback.image.length <= 512 * 1024 * 1024) snapshots.push(fallback);
-    if (pagePreviewCopyBytes(snapshots, []) + cacheBytes > 192 * 1024 * 1024) snapshots = [snap];
-    if (pagePreviewCopyBytes(snapshots, []) + cacheBytes > 192 * 1024 * 1024) {
+    var measure = hcMeter(), limit = 192 * 1024 * 1024 - cacheBytes;
+    if (measure(snap) > limit) {
         self.postMessage({ result: "failed", cmd: "exportpagepreview" });
         return;
     }
-    self.postMessage({ result: "ok", cmd: "exportpagepreview", checkpointIds: snapshots.map(function(cp) { return cp.id; }), previewState: {
+    if (fallback && fallback !== snap && fallback.image.length <= 512 * 1024 * 1024 &&
+        measure(fallback) <= limit) snapshots.push(fallback);
+    var state = {
         version: snapshots.length > 1 ? 2 : 1, snapshots: snapshots, worker: self.location.href, endpoint: self.texlive_endpoint,
         dataPtr: self._hc.dataPtr, snapshot: snap, mainfile: self.mainfile,
         hostWrites: self._hc.hostWrites, cacheFiles: snapshotDirectory(TEXCACHEROOT),
         positive: texlive200_cache, negative: texlive404_cache,
         positiveSources: texlive200_source, negativeSources: texlive404_source,
         bloom: { bits: bloom_bits, k: bloom_k, m: bloom_m }
-    } });
+    };
+    var reply = { result: "ok", cmd: "exportpagepreview", checkpointIds: snapshots.map(function(cp) { return cp.id; }) };
+    if (data.previewPort) {
+        try { data.previewPort.postMessage(state); }
+        catch (_) { reply.result = "failed"; }
+        reply.previewSender = data.previewPort;
+        return self.postMessage(reply, [data.previewPort]);
+    } else reply.previewState = state;
+    self.postMessage(reply);
 }
 
 // Structured clone preserves shared block/file identity across these states.
-function pagePreviewCopyBytes(snapshots, cacheFiles) {
+function hcMeter(cache) {
     var buffers = new Set(), bytes = 0;
-    snapshots.forEach(function(cp) {
-        cp.image.pages.forEach(function(page) { buffers.add(page.data); });
-        Object.keys(cp.fs.files).forEach(function(path) { buffers.add(cp.fs.files[path]); });
-    });
-    cacheFiles.forEach(function(entry) { if (entry.data) buffers.add(entry.data); });
-    buffers.forEach(function(data) { bytes += data.byteLength; });
-    return bytes;
+    function add(data) {
+        var n = buffers.size;
+        buffers.add(data);
+        if (buffers.size > n) bytes += data.byteLength;
+    }
+    if (cache) cache.forEach(function(f) { if (f.data) add(f.data); });
+    return function(cp) {
+        var pages = cp.image.pages;
+        for (var i = 0; i < pages.length; i++) add(pages[i].data);
+        Object.values(cp.fs.files).forEach(add);
+        return bytes;
+    };
 }
 
-function importPagePreviewRoutine(data) {
-    var state = data["previewState"];
+function importPagePreviewRoutine(state) {
     try {
         if (!state || (state.version !== 1 && state.version !== 2) || state.worker !== self.location.href ||
             state.endpoint !== self.texlive_endpoint || state.dataPtr !== self._hc.dataPtr ||
@@ -1712,7 +1733,7 @@ function importPagePreviewRoutine(data) {
             snapshots[0].id !== state.snapshot.id || snapshots.some(function(cp) {
                 return !cp.image || !Number.isSafeInteger(cp.image.length) ||
                     cp.image.length < HC_PAGE || cp.image.length > 512 * 1024 * 1024;
-            }) || pagePreviewCopyBytes(snapshots, state.cacheFiles) > 192 * 1024 * 1024) {
+            }) || snapshots.map(hcMeter(state.cacheFiles)).pop() > 192 * 1024 * 1024) {
             throw new Error("invalid page-preview checkpoint set");
         }
         // Packages and cached misses are part of lookup semantics, not a new
@@ -1792,25 +1813,24 @@ function hcTaken() {
 // The worker owns actual backing allocations. The SDK owns source validity;
 // summing individual sparse-image lengths there would double-count shared data.
 function hcRetention() {
-    var buffers = new Set(), bytes = 0;
-    var ids = Object.keys(self._hc.checkpoints);
-    ids.forEach(function(id) {
-        var checkpoint = self._hc.checkpoints[id];
-        checkpoint.image.pages.forEach(function(page) { buffers.add(page.data); });
-        Object.keys(checkpoint.fs.files).forEach(function(path) { buffers.add(checkpoint.fs.files[path]); });
-    });
-    buffers.forEach(function(data) { bytes += data.byteLength; });
-    return { ids: ids, bytes: bytes };
+    var held = self._hc.checkpoints;
+    return { ids: Object.keys(held), bytes: Object.values(held).map(hcMeter()).pop() || 0 };
 }
 
 function hcEnforceBudget() {
-    var budget = self._hc.budget;
-    var held = hcRetention();
-    while (held.ids.length > budget.maxCount || held.bytes > budget.maxBytes) {
-        held.ids.sort(function(a, b) { return self._hc.checkpoints[a].used - self._hc.checkpoints[b].used; });
-        delete self._hc.checkpoints[held.ids[0]];
-        held = hcRetention();
-    }
+    var budget = self._hc.budget, held = self._hc.checkpoints, bound = 0;
+    var ids = Object.keys(held).sort(function(a, b) { return held[a].used - held[b].used; });
+    while (ids.length > budget.maxCount) delete held[ids.shift()];
+    ids.forEach(function(id) {
+        var cp = held[id];
+        bound += cp.image.bytes;
+        Object.values(cp.fs.files).forEach(function(f) { bound += f.byteLength; });
+    });
+    if (bound <= budget.maxBytes) return;
+    // Newest first: every longer prefix includes the same allocations.
+    var meter = hcMeter(), i = ids.length - 1;
+    while (i >= 0 && meter(held[ids[i]]) <= budget.maxBytes) i--;
+    for (; i >= 0; i--) delete held[ids[i]];
 }
 
 function hcDrop(ids) {
@@ -1941,62 +1961,62 @@ function hcMemoryScanner() {
 
 // Reading untouched WASM pages can use the operating system's shared zero page.
 // Avoid dirtying that capacity merely to restore bytes that are already zero.
-function hcClearMemory(dst, from) {
-    var next = hcMemoryScanner();
-    if (!next) { dst.fill(0, from); return; }
+function hcClearMemory(dst, from, end, next) {
+    if (!next) { dst.fill(0, from, end); return; }
     var at = Math.ceil(from / 4096) * 4096;
-    dst.fill(0, from, at);
-    for (; at < dst.length; at += 4096) {
-        at = next(at, dst.length);
-        if (at === dst.length) break;
+    if (at > from) dst.fill(0, from, at);
+    for (; at < end; at += 4096) {
+        at = next(at, end);
+        if (at === end) break;
         dst.fill(0, at, at + 4096);
     }
 }
 
 function hcSparseImage() {
     var held = Object.values(self._hc.checkpoints);
-    var candidates = {};
     var last = self._hc.checkpoints[self._hc.lastCheckpointId];
     if (last) held = [last].concat(held.filter(function(cp) { return cp !== last; }));
-    held.forEach(function(cp) { cp.image.pages.forEach(function(page) {
-        var values = candidates[page.at] || (candidates[page.at] = []);
-        if (values.indexOf(page.data) < 0) values.push(page.data);
-    }); });
+    var cursors = new Uint32Array(held.length);
     var src = new Uint8Array(wasmMemory.buffer), kept = [], bytes = 0;
-    var next = hcMemoryScanner();
+    // WebAssembly memory grows in 64 KiB units: every 4 KiB page has
+    // exactly 128 batches of eight words. One view covers the whole scan.
+    var words = new Int32Array(src.buffer), next = hcMemoryScanner();
     for (var at = 0; at < src.length; at += 4096) {
         if (next) {
             at = next(at, src.length);
             if (at === src.length) break;
         }
-        var end = Math.min(src.length, at + 4096);
-        var words = new Int32Array(src.buffer, at, (end-at) >> 2);
+        var end = at + 4096, base = at >>> 2;
         var nonzero = !!next;
-        // OR is zero exactly when every 32-bit word is zero. Batch the scan to
-        // reduce loop/bounds overhead across the large untouched heap suffix.
-        var j = 0;
-        for (; !nonzero && j + 8 <= words.length; j += 8) {
+        // OR is zero exactly when every 32-bit word is zero.
+        var j = base;
+        for (; !nonzero && j < base + 1024; j += 8) {
             if (words[j] | words[j+1] | words[j+2] | words[j+3] |
                 words[j+4] | words[j+5] | words[j+6] | words[j+7]) { nonzero = true; break; }
         }
-        if (!nonzero) for (; j < words.length; j++) if (words[j]) { nonzero = true; break; }
         if (!nonzero) continue;
-        var data = null, values = candidates[at] || [];
-        for (var c = 0; c < values.length; c++) {
-            if (values[c].length !== end-at) continue;
-            var prior = new Int32Array(values[c].buffer, values[c].byteOffset, words.length);
+        var data = null, missed = null;
+        // Pages and scan offsets increase. Leave later images untouched on a hit.
+        for (var c = 0; c < held.length; c++) {
+            var pages = held[c].image.pages, pos = cursors[c];
+            while (pos < pages.length && pages[pos].at < at) pos++;
+            cursors[c] = pos;
+            if (pos === pages.length || pages[pos].at !== at) continue;
+            var value = pages[pos].data;
+            if (value === missed || value.length !== 4096) continue;
+            missed = value;
+            var prior = new Int32Array(value.buffer, value.byteOffset, 1024);
             var equal = true;
             // XOR followed by OR preserves exact equality, including all NaN and
             // signed-zero bit patterns. No floating-point comparison is used.
             var k = 0;
-            for (; k + 8 <= words.length; k += 8) {
-                if ((prior[k] ^ words[k]) | (prior[k+1] ^ words[k+1]) |
-                    (prior[k+2] ^ words[k+2]) | (prior[k+3] ^ words[k+3]) |
-                    (prior[k+4] ^ words[k+4]) | (prior[k+5] ^ words[k+5]) |
-                    (prior[k+6] ^ words[k+6]) | (prior[k+7] ^ words[k+7])) { equal = false; break; }
+            for (; k < 1024; k += 8) {
+                if ((prior[k] ^ words[base+k]) | (prior[k+1] ^ words[base+k+1]) |
+                    (prior[k+2] ^ words[base+k+2]) | (prior[k+3] ^ words[base+k+3]) |
+                    (prior[k+4] ^ words[base+k+4]) | (prior[k+5] ^ words[base+k+5]) |
+                    (prior[k+6] ^ words[base+k+6]) | (prior[k+7] ^ words[base+k+7])) { equal = false; break; }
             }
-            if (equal) for (; k < words.length; k++) if (prior[k] !== words[k]) { equal = false; break; }
-            if (equal) { data = values[c]; break; }
+            if (equal) { data = value; break; }
         }
         kept.push({at:at,data:data || src.slice(at,end)});
         bytes += end-at;
@@ -2115,11 +2135,19 @@ function hcRestoreMemory(snap) {
         updateMemoryViews();
     }
     var dst = new Uint8Array(wasmMemory.buffer);
-    hcClearMemory(dst, 0);
+    // Cap fragmented SIMD scans by clearing the remaining suffix once.
+    var next = hcMemoryScanner(), cursor = 0, gaps = 256;
+    if (!next) dst.fill(0);
     for (var i = 0; i < snap.image.pages.length; i++) {
         var pg = snap.image.pages[i];
+        if (next && cursor < pg.at) {
+            hcClearMemory(dst, cursor, --gaps ? pg.at : dst.length, next);
+            if (!gaps) next = null;
+        }
         dst.set(pg.data, pg.at);
+        cursor = pg.at + pg.data.length;
     }
+    if (next && cursor < dst.length) hcClearMemory(dst, cursor, dst.length, next);
     stackRestore(snap.sp);
 }
 

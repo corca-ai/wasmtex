@@ -11,6 +11,18 @@ breaking changes are called out under **Changed** with a ⚠️ marker.
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-28
+
+### Changed
+
+- Share immutable checkpoint evidence across preview forks and reuse project
+  text until the next edit. Avoid repeated scans during capture and reuse.
+- Add direct preview delivery for capable pdfTeX workers and overlap export
+  with sibling initialization. Older workers retain the host relay.
+- Reduce temporary allocations in the pdfTeX controller and bound fragmented
+  restore scans. These worker changes require a new engine release. Existing
+  engines, formats and published entry points remain compatible.
+
 ## [0.1.8] - 2026-12-18
 
 ### Changed
@@ -525,7 +537,8 @@ real-time PDF preview.
 - Licensing & compliance tooling: per-version license manifests, SBOM generation,
   corresponding-source archives, and release-notice gates.
 
-[Unreleased]: https://github.com/corca-ai/wasmtex/compare/v0.1.8...HEAD
+[Unreleased]: https://github.com/corca-ai/wasmtex/compare/v0.1.9...HEAD
+[0.1.9]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.9
 [0.1.8]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.8
 [0.1.7]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.7
 [0.1.6]: https://github.com/corca-ai/wasmtex/releases/tag/v0.1.6

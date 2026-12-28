@@ -43,6 +43,7 @@ describe('WasmTexPdftexEngine persistent cache', () => {
 
 type WorkerReply = {
   previewState?: unknown
+  previewSender?: { close(): void }
   heapCheckpoints?: unknown
   lineCheckpoints?: unknown
   cmd?: string
@@ -775,4 +776,98 @@ it('cancels a preview sibling whose startup never reports readiness', async () =
     init.mockRestore()
     terminate.mockRestore()
   }
+})
+
+describe('direct preview handoff', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  const setup = () => {
+    const port1 = { close: vi.fn() }
+    const port2 = { close: vi.fn() }
+    vi.stubGlobal(
+      'MessageChannel',
+      class {
+        port1 = port1
+        port2 = port2
+      },
+    )
+    const engine = new TestableEngine()
+    Object.assign(engine, {
+      pagePreviewForkSupported: true,
+      engineBuildId: 'a'.repeat(64),
+      previewChannel: true,
+    })
+    engine.markReady()
+    return { engine, port1, port2 }
+  }
+
+  it('closes the receiver if export is cancelled before the parent replies', async () => {
+    const { engine, port1, port2 } = setup()
+    vi.spyOn(WasmTexPdftexEngine.prototype, 'init').mockImplementation(() => new Promise(() => {}))
+    engine.installWorker()
+    const abort = new AbortController()
+    const pending = engine.forkForPagePreview('chapter', abort.signal)
+    abort.abort()
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+    const previewSender = { close: vi.fn() }
+    engine.deliver({ cmd: 'exportpagepreview', result: 'ok', previewSender })
+    await Promise.resolve()
+    expect(previewSender.close).toHaveBeenCalledOnce()
+    expect(port1.close).toHaveBeenCalledOnce()
+    expect(port2.close).toHaveBeenCalledOnce()
+    expect(engine.isReady()).toBe(true)
+  })
+
+  it('settles a refused export while the sibling is still starting', async () => {
+    const { engine, port2 } = setup()
+    const init = vi
+      .spyOn(WasmTexPdftexEngine.prototype, 'init')
+      .mockImplementation(() => new Promise(() => {}))
+    const terminate = vi.spyOn(WasmTexPdftexEngine.prototype, 'terminate')
+    engine.installWorker()
+    const pending = engine.forkForPagePreview('missing')
+    expect(init).toHaveBeenCalledOnce()
+    engine.deliver({ cmd: 'exportpagepreview', result: 'failed' })
+    await expect(pending).resolves.toBeNull()
+    expect(terminate).toHaveBeenCalledOnce()
+    expect(port2.close).toHaveBeenCalledOnce()
+    expect(engine.isReady()).toBe(true)
+  })
+
+  it('drains a late sender after sibling startup fails', async () => {
+    const { engine, port2 } = setup()
+    vi.spyOn(WasmTexPdftexEngine.prototype, 'init').mockRejectedValue(new Error('startup failed'))
+    engine.installWorker()
+    await expect(engine.forkForPagePreview('chapter')).rejects.toThrow('startup failed')
+    const previewSender = { close: vi.fn() }
+    engine.deliver({ cmd: 'exportpagepreview', result: 'ok', previewSender })
+    await Promise.resolve()
+    expect(previewSender.close).toHaveBeenCalledOnce()
+    expect(port2.close).toHaveBeenCalledOnce()
+    expect(engine.isReady()).toBe(true)
+  })
+
+  it.each([
+    { build: 'b', channel: true },
+    { build: 'a', channel: false },
+  ])('discards an incompatible receiver ($build, $channel)', async ({ build, channel }) => {
+    const { engine, port1, port2 } = setup()
+    const previewSender = { close: vi.fn() }
+    engine.installWorker(() => ({ cmd: 'exportpagepreview', result: 'ok', previewSender }))
+    vi.spyOn(WasmTexPdftexEngine.prototype, 'init').mockImplementation(async function (
+      this: WasmTexPdftexEngine,
+    ) {
+      Object.assign(this, { engineBuildId: build.repeat(64), previewChannel: channel })
+    })
+    const terminate = vi.spyOn(WasmTexPdftexEngine.prototype, 'terminate')
+    await expect(engine.forkForPagePreview('chapter')).resolves.toBeNull()
+    expect(previewSender.close).toHaveBeenCalledOnce()
+    expect(terminate).toHaveBeenCalledOnce()
+    expect(port1.close).toHaveBeenCalledOnce()
+    expect(port2.close).toHaveBeenCalledOnce()
+    expect(engine.isReady()).toBe(true)
+  })
 })

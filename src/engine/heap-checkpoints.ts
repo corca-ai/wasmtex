@@ -20,11 +20,13 @@
  *   loaded, so an edit that touches labels/numbering is reported `final: false` and the host
  *   follows up with a full compile, exactly as for #55.
  */
+
 import type { CompileResult, HeapCheckpointArm, HeapCheckpointRecord } from '../types'
 import { capturedPrefix, firstDifference, includePositions } from './checkpoint-boundaries'
 import { normalizeProjectDependencyPath } from './dependency-manifest'
 import { editTouchesLabels, projectTouchesLabels } from './incremental'
 import { documentStart, extractPreamble } from './preamble-utils'
+import { snapshotWithMain } from './project-text'
 
 /** Project text files (path → content), including the main file. */
 export type SourceSet = Map<string, string>
@@ -65,9 +67,12 @@ interface Checkpoint {
   /** Exact consumed prefix, ending at the start of `line`. Strings are immutable. */
   prefix: string
   /** Exact contents of project text files TeX had opened when it was taken. */
-  inputs: Map<string, string | undefined>
+  inputs: ReadonlyMap<string, string | undefined>
   /** Raw recorder reads; absent evidence cannot admit resource-sensitive resumes. */
-  inputPaths: string[] | null
+  inputPaths: readonly string[] | null
+  // The checkpoint target is excluded from inputs because only its prefix is frozen.
+  readTarget: boolean
+  ambiguousParent: boolean
   inputsComplete: boolean
   bytes: number
   lastUsed: number
@@ -87,10 +92,26 @@ function matchesPrefix(text: string, prefix: string): boolean {
 /** 0-based offset of the start of 1-based `line` in `text`, or -1 when past the end. */
 export function lineStartOffset(text: string, line: number): number {
   if (line <= 1) return 0
-  let at = -1
-  for (let n = 1; n < line; n++) {
+  return scanLineStart(text, line)
+}
+
+interface CaptureBatch {
+  previous?: Checkpoint
+  line: number
+  start: number
+}
+
+// A cursor belongs to one source in one capture batch. Never advance it on a miss.
+function scanLineStart(text: string, line: number, cursor?: CaptureBatch): number {
+  const from = cursor && cursor.line <= line ? cursor : undefined
+  let at = (from?.start ?? 0) - 1
+  for (let n = from?.line ?? 1; n < line; n++) {
     at = text.indexOf('\n', at + 1)
     if (at < 0) return -1
+  }
+  if (cursor) {
+    cursor.line = line
+    cursor.start = at + 1
   }
   return at + 1
 }
@@ -203,7 +224,7 @@ export class HeapCheckpointCompiler {
   private readonly minHeadBytes: number
   private readonly checkpoints = new Map<string, Checkpoint>()
   /** Sources at the last full compile (the diff baseline for edits and placement). */
-  private last: SourceSet | null = null
+  private last: ReadonlyMap<string, string> | null = null
   private lastMain: string | null = null
   private recentChapters: number[] = []
   private seq = 0
@@ -245,18 +266,16 @@ export class HeapCheckpointCompiler {
       maxBytes: this.maxBytes,
       minHeadBytes: this.minHeadBytes,
     })
-    copy.last = this.last ? new Map(this.last) : null
+    // Published snapshots are replaced as a whole. Only the descriptor
+    // (including lastUsed) and checkpoint membership change in a fork.
+    copy.last = this.last
     copy.lastMain = this.lastMain
     copy.recentChapters = [...this.recentChapters]
     copy.seq = this.seq
     copy.tick = this.tick
     for (const [id, checkpoint] of this.checkpoints) {
       if (onlyIds && !onlyIds.includes(id)) continue
-      copy.checkpoints.set(id, {
-        ...checkpoint,
-        inputs: new Map(checkpoint.inputs),
-        inputPaths: checkpoint.inputPaths ? [...checkpoint.inputPaths] : null,
-      })
+      copy.checkpoints.set(id, { ...checkpoint })
     }
     return copy
   }
@@ -303,7 +322,7 @@ export class HeapCheckpointCompiler {
       files,
       source.length,
       undefined,
-      (paths) => !paths.some((raw) => projectPath(raw) === path),
+      (cp) => !!cp.inputPaths && !this.readPath(cp, path),
     )
     return checkpoint?.inputsComplete ? checkpoint.id : undefined
   }
@@ -315,6 +334,10 @@ export class HeapCheckpointCompiler {
     this.last = null
     this.lastMain = null
     this.engine.dropHeapCheckpoints().catch(() => {})
+  }
+
+  private readPath(cp: Checkpoint, path: string): boolean {
+    return path === (cp.path ?? this.mainFile) ? cp.readTarget : cp.inputs.has(path)
   }
 
   /** Keep a secondary-source edit only when the checkpoint proves it had not
@@ -336,14 +359,9 @@ export class HeapCheckpointCompiler {
         continue
       if (
         !checkpoint.inputsComplete ||
-        !checkpoint.inputPaths ||
-        !checkpoint.inputPaths.some((raw) => projectPath(raw) === this.mainFile) ||
-        checkpoint.inputPaths.some(
-          (raw) =>
-            raw.replaceAll('\\', '/').split('/').includes('..') &&
-            !normalizeProjectDependencyPath(raw.trim()),
-        ) ||
-        checkpoint.inputPaths.some((raw) => projectPath(raw) === path)
+        !this.readPath(checkpoint, this.mainFile) ||
+        checkpoint.ambiguousParent ||
+        this.readPath(checkpoint, path)
       ) {
         this.checkpoints.delete(id)
         drop.push(id)
@@ -383,7 +401,8 @@ export class HeapCheckpointCompiler {
       )
       if (line === null || seenLines.has(line)) continue
       seenLines.add(line)
-      if (this.findValid(source, files, lineStartOffset(source, line) + 1, line)) continue
+      // An exact main-file prefix at this line already establishes its start.
+      if (this.findValid(source, files, source.length, line)) continue
       arms.push({ id: `hc${++this.seq}`, line })
     }
     return arms
@@ -512,8 +531,7 @@ export class HeapCheckpointCompiler {
   /** Record a finished full compile (or resume) and the checkpoints it took. */
   noteFull(source: string, files: SourceSet, result: CompileResult): void {
     this.generation++
-    this.last = new Map(files)
-    this.last.set(this.mainFile, source)
+    this.last = snapshotWithMain(files, this.mainFile, source)
     this.lastMain = source
     const retained = this.engine.supportsSharedCheckpoints
       ? result.heapCheckpointRetention
@@ -525,8 +543,9 @@ export class HeapCheckpointCompiler {
     if (shared) {
       for (const id of this.checkpoints.keys()) if (!shared.has(id)) this.checkpoints.delete(id)
     }
+    const cursor = { line: 1, start: 0 }
     for (const record of result.heapCheckpoints ?? []) {
-      if (!shared || shared.has(record.id)) this.remember(source, files, record)
+      if (!shared || shared.has(record.id)) this.remember(source, files, record, cursor)
     }
     if (!shared) void this.enforceBudget()
   }
@@ -546,7 +565,13 @@ export class HeapCheckpointCompiler {
     if (!this.enabled || this.lastMain == null) return null
     if (extractPreamble(this.lastMain)?.preamble !== extractPreamble(source)?.preamble) return null
     const diff = firstDifference(this.lastMain, source)
-    const checkpoint = this.findValid(source, files, diff, undefined, acceptInputs)
+    const checkpoint = this.findValid(
+      source,
+      files,
+      diff,
+      undefined,
+      acceptInputs ? (cp) => !!cp.inputPaths && acceptInputs([...cp.inputPaths]) : undefined,
+    )
     if (!checkpoint) return null
     // A provisional pass still refreshes auxiliary state, but the following
     // reconciliation must capture checkpoints against the updated inputs.
@@ -574,7 +599,7 @@ export class HeapCheckpointCompiler {
     files: SourceSet,
     editOffset: number,
     atLine?: number,
-    acceptInputs?: (paths: readonly string[]) => boolean,
+    accept?: (cp: Checkpoint) => boolean,
     mainOnly = false,
   ): Checkpoint | null {
     let best: Checkpoint | null = null
@@ -583,7 +608,7 @@ export class HeapCheckpointCompiler {
     for (const cp of this.checkpoints.values()) {
       if (!checkpointLocationMatches(cp, atLine, mainOnly)) continue
       if (!this.covers(cp, source, files, editOffset)) continue
-      if (acceptInputs && (!cp.inputPaths || !acceptInputs(cp.inputPaths))) continue
+      if (accept && !accept(cp)) continue
       if (laterCheckpoint(cp, best, localChanged)) best = cp
     }
     return best
@@ -614,31 +639,39 @@ export class HeapCheckpointCompiler {
     return !!this.last && projectTouchesLabels(this.last, files, this.mainFile)
   }
 
-  private remember(source: string, files: SourceSet, record: HeapCheckpointRecord): void {
+  private remember(
+    source: string,
+    files: SourceSet,
+    record: HeapCheckpointRecord,
+    cursor: CaptureBatch,
+  ): void {
     const path = record.path
     if (!Number.isSafeInteger(record.line) || record.line < 1) return
     if (!validSecondaryRecord(record, this.mainFile)) return
     const target = path ? files.get(path) : source
     if (target === undefined) return
-    const start = lineStartOffset(target, record.line)
+    const start = scanLineStart(target, record.line, path ? undefined : cursor)
     if (start < 0) return
-    const inputs = new Map<string, string | undefined>()
-    for (const raw of record.inputs ?? []) {
-      const path = projectPath(raw)
-      if (!path || path === (record.path ?? this.mainFile)) continue
-      inputs.set(path, files.get(path))
-    }
-    this.checkpoints.set(record.id, {
+    const prior = cursor.previous
+    const reads =
+      prior && prior.path === path && sameReads(prior.inputPaths, record.inputs)
+        ? prior
+        : indexReads(record.inputs, path ?? this.mainFile, files)
+    const checkpoint: Checkpoint = {
       id: record.id,
       ...(path ? { path } : {}),
       line: record.line,
       prefix: capturedPrefix(target, start),
-      inputs,
-      inputPaths: record.inputs ? [...record.inputs] : null,
+      inputs: reads.inputs,
+      inputPaths: reads.inputPaths,
+      readTarget: reads.readTarget,
+      ambiguousParent: reads.ambiguousParent,
       inputsComplete: record.inputsComplete === true,
       bytes: record.bytes,
       lastUsed: ++this.tick,
-    })
+    }
+    this.checkpoints.set(record.id, checkpoint)
+    cursor.previous = checkpoint
   }
 
   /** Drop least-recently-used checkpoints beyond the count/bytes budget. */
@@ -662,6 +695,32 @@ export function projectPath(raw: string): string | null {
   const path = normalizeProjectDependencyPath(raw.trim())
   if (!path || path.startsWith('__') || path.startsWith('.')) return null
   return path
+}
+
+// Recorder order and duplicates are observable by resume filters. Reuse only
+// within one noteFull call, where every record sees the same source files.
+function sameReads(previous: readonly string[] | null, paths: readonly string[] | null): boolean {
+  if (!previous || !paths || previous.length !== paths.length) return false
+  for (let i = 0; i < paths.length; i++) if (previous[i] !== paths[i]) return false
+  return true
+}
+
+function indexReads(paths: readonly string[] | null, target: string, files: SourceSet) {
+  const inputs = new Map<string, string | undefined>()
+  let readTarget = false
+  let ambiguousParent = false
+  for (const raw of paths ?? []) {
+    const input = projectPath(raw)
+    if (input === target) readTarget = true
+    else if (input) inputs.set(input, files.get(input))
+    else if (
+      raw.includes('..') &&
+      raw.replaceAll('\\', '/').split('/').includes('..') &&
+      !normalizeProjectDependencyPath(raw.trim())
+    )
+      ambiguousParent = true
+  }
+  return { inputs, inputPaths: paths ? [...paths] : null, readTarget, ambiguousParent }
 }
 
 function laterCheckpoint(

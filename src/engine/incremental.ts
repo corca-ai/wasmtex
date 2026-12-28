@@ -31,6 +31,7 @@ import {
 } from './checkpoint-boundaries'
 import { createPdfPreviewParts, pdfPageCount, splicePdfs } from './pdf-splice'
 import { extractPreamble } from './preamble-utils'
+import { snapshotWithMain } from './project-text'
 import type { WasmTexPdftexEngine } from './wasmtex-engine'
 
 export interface IncrementalResult {
@@ -202,7 +203,11 @@ export function editTouchesLabels(prev: string, next: string): boolean {
 }
 
 /** Check both additions and removals without allocating a union of project paths. */
-export function projectTouchesLabels(previous: FileSet, files: FileSet, main: string): boolean {
+export function projectTouchesLabels(
+  previous: ReadonlyMap<string, string>,
+  files: FileSet,
+  main: string,
+): boolean {
   for (const [path, next] of files) {
     if (path === main) continue
     const old = previous.get(path) ?? ''
@@ -216,6 +221,10 @@ export function projectTouchesLabels(previous: FileSet, files: FileSet, main: st
 
 function sameInputs(a: FileSet, b: FileSet): boolean {
   if (a.size !== b.size) return false
+  return containsInputs(a, b)
+}
+
+function containsInputs(a: FileSet, b: FileSet): boolean {
   for (const [path, content] of a) if (b.get(path) !== content) return false
   return true
 }
@@ -433,7 +442,8 @@ export class IncrementalCompiler {
     if (this.lastFullSource.slice(0, headText.length) !== headText) return null
     if (
       !this.lastFullFiles ||
-      !sameInputs(checkpoint.inputs, this.headInputs(headText, this.lastFullFiles))
+      (!this.coversProject(checkpoint.inputs, this.lastFullFiles) &&
+        !sameInputs(checkpoint.inputs, this.headInputs(headText, this.lastFullFiles)))
     )
       return null
     const head = await this.ensureLastFullSynctex()
@@ -564,19 +574,33 @@ export class IncrementalCompiler {
     return !!this.last && projectTouchesLabels(this.last, files, this.mainFile)
   }
 
+  // Equal head text and unchanged dependencies preserve every reachable
+  // include chain. If they also cover all non-main paths, no new basename
+  // match or asset can have appeared. Otherwise walk the graph as usual.
+  private coversProject(inputs: FileSet, files: FileSet): boolean {
+    return (
+      inputs.size === files.size - Number(files.has(this.mainFile)) && containsInputs(inputs, files)
+    )
+  }
+
   private async ensureCheckpoint(
     source: string,
     headText: string,
     files: FileSet,
   ): Promise<{ checkpoint: Checkpoint; built: boolean }> {
-    const inputs = this.headInputs(headText, files)
+    let inputs: FileSet | undefined
     for (const cached of this.checkpoints) {
-      if (cached.head !== headText || !sameInputs(inputs, cached.inputs)) continue
+      if (cached.head !== headText) continue
+      if (inputs || !this.coversProject(cached.inputs, files)) {
+        inputs ??= this.headInputs(headText, files)
+        if (!sameInputs(inputs, cached.inputs)) continue
+      }
       this.checkpoints.delete(cached)
       this.checkpoints.add(cached)
       return { checkpoint: cached, built: false }
     }
     const generation = this.generation
+    inputs ??= this.headInputs(headText, files)
     const { fmt, headPdf } = await this.engine.buildCheckpoint(headText)
     this.assertCurrent(generation)
     if (!headPdf) throw new Error('checkpoint produced no head PDF')
@@ -644,9 +668,7 @@ export class IncrementalCompiler {
   }
 
   private snapshot(source: string, files: FileSet): FileSet {
-    const m = new Map(files)
-    m.set(this.mainFile, source)
-    return m
+    return snapshotWithMain(files, this.mainFile, source)
   }
 
   private async full(source: string, files: FileSet): Promise<IncrementalResult> {

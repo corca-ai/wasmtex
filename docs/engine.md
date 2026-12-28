@@ -647,6 +647,12 @@ and lets V8 release obsolete suffixes. Other engine implementations can choose
 their own string storage. Locating the first changed unit skips equal 4,096-unit
 blocks, then searches the first differing block or trailing partial block.
 
+A preview fork shares immutable input maps and prefix strings. Its checkpoint
+membership and last-use counters are independent. Within one capture batch the
+SDK can reuse recorder evidence only for the same target and the same ordered
+list of reads. Filters receive a separate copy. The sorted text view of a
+project is discarded on the next filesystem change.
+
 The checkpoint controller reserves its Asyncify buffer before capturing the
 initial heap. Every full reset therefore retains the allocator's ownership of
 that buffer, and later TeX allocations cannot overwrite a pending unwind.
@@ -660,6 +666,19 @@ shared buffers count once. Live Wasm extent, snapshot temporaries and JS metadat
 remain outside this bound. Prefix validity uses observed native filesystem reads
 rather than a recorder that may still have buffered writes. The SDK owns source
 validation and drops proofs for worker-evicted IDs.
+
+The source controller walks existing images in increasing page order, giving
+the most recent image priority. It compares exact bytes before reusing a page.
+If the sum of per-image and file lengths fits, the retained set fits even
+without sharing. Otherwise the controller counts distinct allocations from
+newest to oldest and drops the first over-budget checkpoint and all older ones.
+The final response always reports the exact total.
+
+During restore, SIMD searches skip pages that are about to be overwritten.
+On the 256th gap, the scanner clears the remaining suffix in one pass to bound
+the number of calls for fragmented images. The scalar path clears the entire
+heap first. These controller changes require a newly built worker. Existing
+immutable releases keep their original implementation.
 
 For workers supporting both shared and line checkpoints, a zero head floor
 and multiple slots allow a smaller plan when more than four standalone chapter
@@ -712,6 +731,12 @@ only disposable previews. Setup cancellation terminates the sibling and settles
 its startup wait without killing the canonical parent. The caller owns returned
 session disposal. [Compiler API](compiler-api.md#deferred-pdf-preview-parts)
 defines proof checks, the 512 MiB heap / 192 MiB copy admission bounds and fallback.
+
+When both workers advertise direct preview transfer and the host supports
+`MessageChannel`, sibling startup overlaps the parent's export. A single
+structured clone queues the state for the sibling. The sender stays open
+until import settles or setup is abandoned, including when the parent replies
+after cancellation. Earlier workers use the original host relay.
 
 LuaLaTeX previews need no engine patch or new release. The SDK writes the
 current main source as a separate `<job>-wasmtex-preview` job whose first line

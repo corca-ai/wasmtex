@@ -69,6 +69,34 @@ describe('WasmTexCompiler.prepareIncrementalCompile', () => {
     expect(prebuildForEdit.mock.calls[0]?.[3]).toBe(7)
   })
 
+  it('preserves old preparation inputs across edits and project replacement', async () => {
+    const views: Map<string, string>[] = []
+    const compiler = readyCompiler(async (_, files) => {
+      views.push(files)
+      return true
+    })
+    const internals = compiler as unknown as CompilerInternals
+    await compiler.prepareIncrementalCompile()
+    await compiler.prepareIncrementalCompile()
+    compiler.setFile('chapter.tex', 'edited')
+    internals.fs.markSynced()
+    await compiler.prepareIncrementalCompile()
+    compiler.setFile('chapter.tex', Uint8Array.of(1))
+    internals.fs.markSynced()
+    await compiler.prepareIncrementalCompile()
+    expect(views[0]?.get('chapter.tex')).toBe('chapter body')
+    expect(views[1]?.get('chapter.tex')).toBe('chapter body')
+    expect(views[2]?.get('chapter.tex')).toBe('edited')
+    expect(views[3]?.has('chapter.tex')).toBe(false)
+    internals.initialized = false
+    await compiler.loadProject({ 'main.tex': 'new main' })
+    internals.initialized = true
+    internals.fs.markSynced()
+    await compiler.prepareIncrementalCompile()
+    expect(views[4]).toEqual(new Map([['main.tex', 'new main']]))
+    expect(views[0]?.get('chapter.tex')).toBe('chapter body')
+  })
+
   it('does not build against unsynchronized project bytes', async () => {
     const prebuildForEdit = vi.fn<PrebuildForEdit>(async () => true)
     const compiler = readyCompiler(prebuildForEdit)
