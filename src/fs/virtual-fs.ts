@@ -51,7 +51,9 @@ export class VirtualFS {
 
   /** Get files that have been modified since last sync */
   getModifiedFiles(): VirtualFile[] {
-    return Array.from(this.files.values()).filter((f) => f.modified)
+    const modified: VirtualFile[] = []
+    for (const file of this.files.values()) if (file.modified) modified.push(file)
+    return modified
   }
 
   /**

@@ -36,7 +36,10 @@ describe.each([false, true])('checkpoint SIMD scanner enabled: %s', (simd) => {
     const expected = live.slice()
     expected.fill(0, from)
     scope.from = from
-    runInContext('hcClearMemory(new Uint8Array(wasmMemory.buffer), from)', scope)
+    runInContext(
+      'hcClearMemory(new Uint8Array(wasmMemory.buffer), from, wasmMemory.buffer.byteLength, hcMemoryScanner())',
+      scope,
+    )
     expect(Buffer.compare(live, expected)).toBe(0)
   })
 
@@ -69,6 +72,37 @@ describe.each([false, true])('checkpoint SIMD scanner enabled: %s', (simd) => {
     expect(restored.subarray(saved.length).every((byte) => byte === 0)).toBe(true)
     expect(restoredStack).toBe(107)
     expect(refreshedViews).toBe(grow ? 1 : 0)
+  })
+
+  it('clears holes and growth, skipping saved pages in the SIMD scan', () => {
+    const scope = worker(simd)
+    const live = new Uint8Array(scope.wasmMemory.buffer)
+    for (const page of [0, 1, 5, 8, 9, 15]) live[page * 4096] = page + 1
+    const saved = live.slice()
+    scope.snapshot = { image: runInContext('hcSparseImage()', scope), sp: 1 }
+    scope.wasmMemory.grow(1)
+    const grown = new Uint8Array(scope.wasmMemory.buffer)
+    grown.fill(0x55)
+    scope.stackRestore = () => {}
+    const ranges: [number, number][] = []
+    const clear = scope.hcClearMemory
+    scope.hcClearMemory = (dst: Uint8Array, from: number, end: number, next: unknown) => {
+      ranges.push([from / 4096, end / 4096])
+      clear(dst, from, end, next)
+    }
+    runInContext('hcRestoreMemory(snapshot)', scope)
+    expect(ranges).toEqual(
+      simd
+        ? [
+            [2, 5],
+            [6, 8],
+            [10, 15],
+            [16, 32],
+          ]
+        : [],
+    )
+    expect(Buffer.compare(grown.subarray(0, saved.length), saved)).toBe(0)
+    expect(grown.subarray(saved.length).every((byte) => byte === 0)).toBe(true)
   })
 
   it('shares only identical immutable blocks at the same address and restores changed blocks', () => {
@@ -266,4 +300,27 @@ it('scans zero gaps without writing memory and follows the same memory after gro
   const second = new WebAssembly.Memory({ initial: 1 })
   expect(scope.wasmtexCheckpointScan(second)(0, 65536)).toBe(65536)
   expect(next(0, grown.length)).toBe(126976)
+})
+
+it('bounds fragmented SIMD scans without clearing already restored pages', () => {
+  const scope = worker(true)
+  scope.wasmMemory.grow(39)
+  const live = new Uint8Array(scope.wasmMemory.buffer)
+  for (let p = 1; p < 640; p += 2) live[p * 4096] = (p % 255) + 1
+  const saved = live.slice()
+  scope.snapshot = { image: runInContext('hcSparseImage()', scope), sp: 1 }
+  scope.wasmMemory.grow(1)
+  const dst = new Uint8Array(scope.wasmMemory.buffer)
+  dst.fill(0x55)
+  scope.stackRestore = () => {}
+  let calls = 0
+  const clear = scope.hcClearMemory
+  scope.hcClearMemory = (...args: unknown[]) => {
+    calls++
+    clear(...args)
+  }
+  runInContext('hcRestoreMemory(snapshot)', scope)
+  expect(calls).toBe(256)
+  expect(Buffer.compare(dst.subarray(0, saved.length), saved)).toBe(0)
+  expect(dst.subarray(saved.length).every((x) => x === 0)).toBe(true)
 })

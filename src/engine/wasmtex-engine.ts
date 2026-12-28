@@ -90,8 +90,10 @@ interface WorkerMessage {
   pagePreviewFallback?: boolean
   checkpointIds?: string[]
   pagePreviewFork?: boolean
+  previewChannel?: boolean
   resumeRecorder?: boolean
   previewState?: unknown
+  previewSender?: MessagePort
   result?: string
   status?: number
   cmd?: string
@@ -278,6 +280,7 @@ export class WasmTexPdftexEngine extends BaseWorkerEngine<WorkerMessage> impleme
   private lineCheckpointsSupported = false
   private pagePreviewSupported = false
   private pagePreviewForkSupported = false
+  private previewChannel = false
   private pagePreviewFallbackSupported = false
   private resumeRecorderSupported = false
   private previewFallbackId: string | undefined
@@ -503,6 +506,7 @@ export class WasmTexPdftexEngine extends BaseWorkerEngine<WorkerMessage> impleme
           (data as { heapCheckpoints?: unknown }).heapCheckpoints === true
         this.pagePreviewSupported = (data as { pagePreview?: unknown }).pagePreview === true
         this.pagePreviewForkSupported = data.pagePreviewFork === true
+        this.previewChannel = data.previewChannel === true
         this.pagePreviewFallbackSupported = data.pagePreviewFallback === true
         this.resumeRecorderSupported = data.resumeRecorder === true
         this.sharedCheckpointsSupported = data.sharedCheckpoints === true
@@ -959,22 +963,50 @@ export class WasmTexPdftexEngine extends BaseWorkerEngine<WorkerMessage> impleme
     if (!this.pagePreviewForkSupported || !this.engineBuildId || this.status !== 'ready')
       return null
     signal?.throwIfAborted()
+    // A fresh channel queues one structured clone while the sibling starts.
+    // The SDK never reads its payload. Older workers still relay via the host.
+    const channel =
+      this.previewChannel && typeof MessageChannel === 'function' ? new MessageChannel() : undefined
+    const pending = this.postMessageWithResponse(
+      {
+        cmd: 'exportpagepreview',
+        previewPort: channel?.port1,
+        id,
+        fallbackId: this.pagePreviewFallbackSupported ? fallbackId : undefined,
+      },
+      'cmd:exportpagepreview',
+      channel ? [channel.port1] : undefined,
+    )
+    try {
+      return await this.createPreviewFork(pending, signal, fallbackId, channel)
+    } finally {
+      // Closing the sender before the queued receiver is transferred can lose
+      // the message in Firefox. Also drain a reply that arrived after abort.
+      if (channel) {
+        void pending.then(
+          (reply) => reply.previewSender?.close(),
+          () => {},
+        )
+        channel.port1.close()
+        channel.port2.close()
+      }
+    }
+  }
+
+  private async createPreviewFork(
+    pending: Promise<WorkerMessage>,
+    signal: AbortSignal | undefined,
+    fallbackId: string | undefined,
+    channel: MessageChannel | undefined,
+  ): Promise<WasmTexPdftexEngine | null> {
     const mainFileName = this.mainFileName
     const sources = new Map(this.sources)
     const projectFiles = new Map(this.projectFiles)
-    const state = await abortablePreviewSetup(
-      this.postMessageWithResponse(
-        {
-          cmd: 'exportpagepreview',
-          id,
-          fallbackId: this.pagePreviewFallbackSupported ? fallbackId : undefined,
-        },
-        'cmd:exportpagepreview',
-      ),
-      signal,
-    )
-    signal?.throwIfAborted()
-    if (state.result !== 'ok' || !state.previewState) return null
+    if (!channel) {
+      const legacy = await abortablePreviewSetup(pending, signal)
+      signal?.throwIfAborted()
+      if (legacy.result !== 'ok' || !legacy.previewState) return null
+    }
     const forkOptions = { ...this.forkOptions }
     delete forkOptions.warmupCache
     const fork = new WasmTexPdftexEngine({
@@ -987,14 +1019,19 @@ export class WasmTexPdftexEngine extends BaseWorkerEngine<WorkerMessage> impleme
     const abort = () => fork.terminate()
     signal?.addEventListener('abort', abort, { once: true })
     try {
-      await abortablePreviewSetup(fork.init(), signal)
-      if (fork.engineBuildId !== this.engineBuildId) {
+      const state = await fork.startPreviewReceiver(pending, channel, signal)
+      if (
+        !state ||
+        fork.engineBuildId !== this.engineBuildId ||
+        (channel && !fork.previewChannel)
+      ) {
         fork.terminate()
         return null
       }
       const imported = await fork.postMessageWithResponse(
-        { cmd: 'importpagepreview', previewState: state.previewState },
+        { cmd: 'importpagepreview', previewState: state.previewState, previewPort: channel?.port2 },
         'cmd:importpagepreview',
+        channel ? [channel.port2] : undefined,
       )
       if (imported.result !== 'ok') {
         fork.terminate()
@@ -1012,6 +1049,27 @@ export class WasmTexPdftexEngine extends BaseWorkerEngine<WorkerMessage> impleme
       throw error
     } finally {
       signal?.removeEventListener('abort', abort)
+    }
+  }
+
+  private async startPreviewReceiver(
+    pending: Promise<WorkerMessage>,
+    channel?: MessageChannel,
+    signal?: AbortSignal,
+  ): Promise<WorkerMessage | null> {
+    // A refused export must unblock a sibling waiting for its ready message.
+    const refused = new Error('Preview export refused')
+    const exported = pending.then((reply) => {
+      if (channel && (reply.result !== 'ok' || !reply.previewSender)) throw refused
+      return reply
+    })
+    try {
+      const [state] = await abortablePreviewSetup(Promise.all([exported, this.init()]), signal)
+      signal?.throwIfAborted()
+      return state
+    } catch (error) {
+      if (error === refused) return null
+      throw error
     }
   }
 

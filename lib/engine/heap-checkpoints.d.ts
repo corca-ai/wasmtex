@@ -89,6 +89,7 @@ export declare class HeapCheckpointCompiler {
     /** Select a prepared region before an edit, before its bytes are written. */
     previewCheckpointForEdit(source: string, files: SourceSet, path: string, offset: number): string | undefined;
     reset(): void;
+    private readPath;
     /** Keep a secondary-source edit only when the checkpoint proves it had not
      * read that file, including through a precompiled preamble. Older workers
      * lack this proof and retain their conservative reset behavior. */

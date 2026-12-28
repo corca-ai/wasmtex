@@ -3,6 +3,7 @@ import {
   type AssetDownloadEvent,
   AssetDownloadSession,
 } from './engine/asset-download'
+import { projectText } from './engine/project-text'
 
 export type { AssetDownloadEvent } from './engine/asset-download'
 
@@ -711,13 +712,7 @@ export class WasmTexCompiler {
   }
 
   private projectTexFiles(): Map<string, string> {
-    const files = new Map<string, string>()
-    for (const path of this.fs.listFiles()) {
-      if (!path.endsWith('.tex')) continue
-      const content = this.fs.readFile(path)
-      if (typeof content === 'string') files.set(path, content)
-    }
-    return files
+    return projectText(this.fs)
   }
 
   /** The engine and budget for heap checkpoints (#81), if any. LuaLaTeX resumes canonical

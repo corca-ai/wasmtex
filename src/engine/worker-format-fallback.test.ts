@@ -325,3 +325,55 @@ it('shares checkpoint buffers within the copy ceiling and omits an oversized fal
     await parent.command({ cmd: 'exportpagepreview', id: 'late', fallbackId: 'early' }),
   ).toMatchObject({ result: 'failed' })
 })
+
+it('queues one independent preview snapshot before the receiver starts', async () => {
+  const parent = boot(undefined, undefined, true)
+  const child = boot(undefined, undefined, true)
+  parent.scope.location = child.scope.location = { href: 'same-worker' }
+  runInContext(
+    `
+    var page = Uint8Array.of(7, 8);
+    self._hc.checkpoints = {
+      late: { id: 'late', image: { length: 65536, pages: [{at:0, data:page}] }, fs: {files:{}} },
+      early: { id: 'early', image: { length: 65536, pages: [{at:0, data:page}] }, fs: {files:{}} }
+    };
+  `,
+    parent.scope,
+  )
+  const { port1, port2 } = new MessageChannel()
+  const exported = await parent.command({
+    cmd: 'exportpagepreview',
+    id: 'late',
+    fallbackId: 'early',
+    previewPort: port1,
+  })
+  expect(exported).toMatchObject({ result: 'ok', checkpointIds: ['late', 'early'] })
+  expect(exported.previewState).toBeUndefined()
+  expect(exported.previewSender).toBe(port1)
+  runInContext('page[0] = 99', parent.scope)
+  const receiver = structuredClone(port2, { transfer: [port2] })
+  expect(await child.command({ cmd: 'importpagepreview', previewPort: receiver })).toMatchObject({
+    result: 'ok',
+  })
+  port1.close()
+  const held = child.scope._hc.checkpoints
+  expect(held.late.image.pages[0].data).toBe(held.early.image.pages[0].data)
+  expect(held.late.image.pages[0].data[0]).toBe(7)
+  expect(runInContext('page[0]', parent.scope)).toBe(99)
+  expect(await child.command({ cmd: 'compilelatex' })).toMatchObject({ result: 'failed' })
+})
+
+it('rejects a failed channel decode and closes the receiver', async () => {
+  const child = boot(undefined, undefined, true)
+  let closed = false
+  const port = {
+    close() {
+      closed = true
+    },
+    onmessageerror: () => {},
+  }
+  const reply = child.command({ cmd: 'importpagepreview', previewPort: port })
+  port.onmessageerror()
+  expect(await reply).toMatchObject({ result: 'failed', cmd: 'importpagepreview' })
+  expect(closed).toBe(true)
+})

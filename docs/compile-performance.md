@@ -16,11 +16,11 @@ checkpoint input strings, bounded response buffers and repeated book edits.
 
 | Area | Current implementation | Boundary / cost |
 | --- | --- | --- |
-| Checkpoint source validation | Exact immutable text evidence avoids repeated hashing and line-start scans. | Retains source references with each proof; no engine-memory reduction claim. |
+| Checkpoint source validation | Exact immutable text evidence avoids repeated hashing and line-start scans. | Forks share immutable input maps and keep separate eviction state. Engine capacity is unchanged. |
 | Response assembly | Fill one buffer for an exact unencoded length up to 16 MiB (1 MiB for speculative fetches). | A wrong hint can require another allocation. The reader reports decoded byte counts. |
 | pdfTeX zero-page search | A read-only SIMD scanner skips empty 4 KiB pages during checkpoint capture and reset. | Scalar fallback, capacities and checkpoint budgets remain. RSS effects depend on the operating system. |
 | Preamble, format checkpoint and rerun state | Exact text evidence replaces 32-bit hash admission. | Prevents stale output and false no-progress stops; retains immutable source strings and compares format inputs by path and exact text. Durable preamble keys remain SHA-256-bound. |
-| pdfTeX checkpoint scanning | Eight-word OR/XOR predicates batch zero and equality checks. | Preserves immutable block sharing and scalar tails; annual output and artifact budgets qualify the combined controller. |
+| pdfTeX checkpoint scanning | Eight-word OR/XOR predicates batch zero and equality checks. | Each full 4 KiB page has 128 batches. New controllers use ordered page cursors and bound fragmented restore scans. See [heap checkpoint allocation](engine.md#heap-checkpoint-allocation). |
 | Auxiliary initial snapshots | BibTeX, BibTeX8 and makeindex copy only the prefix through the last occupied 64-byte block. | A read-only SIMD scan proves the omitted suffix is zero; unsupported SIMD keeps full-copy behavior. Working capacity and reset semantics are unchanged. |
 | pdfTeX startup | Worker boot overlaps format, map and Bloom downloads; resolver helpers are bundled with the controller. | Installation still waits for worker readiness and preserves caller/durable warmup precedence. |
 | First pdfTeX dependency fetches | Capable workers accept bounded, parallel HTTP-response preparation inferred from literal source declarations. | No filesystem path or resolver alias exists before real demand. At most 128 requests, eight concurrent fetches, 8 MiB retained responses and a 1.5 s deadline; a response stream is cancelled once its decoded bytes exceed 1 MiB. In-flight chunks add transient memory; unused downloads are possible. Repeated compiles skip preparation. |

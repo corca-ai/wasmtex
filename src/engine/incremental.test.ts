@@ -159,6 +159,29 @@ describe('IncrementalCompiler (#55)', () => {
     expect(await inc.prebuild(source, after)).toBe(false)
   })
 
+  it('checks new basename matches and changed nested paths after a covered hit', async () => {
+    const source = doc('Tail.').replace('Head paragraph', '\\input{a}\nHead paragraph')
+    const files = new Map([
+      ['main.tex', source],
+      ['a.tex', '\\input{b}'],
+      ['part/b.tex', '\\input{a}'],
+      ['other.tex', 'outside the head'],
+    ])
+    inc.noteFull(source, files)
+    expect(await inc.prebuild(source, files)).toBe(true)
+    files.delete('other.tex')
+    expect(await inc.prebuild(source, files)).toBe(false)
+    files.delete('main.tex')
+    expect(await inc.prebuild(source, files)).toBe(false)
+    files.set('extra/b.tex', '')
+    expect(await inc.prebuild(source, files)).toBe(true)
+    files.delete('part/b.tex')
+    files.set('moved/b.tex', '\\input{a}')
+    expect(await inc.prebuild(source, files)).toBe(true)
+    files.set('a.tex', 'no nested input')
+    expect(await inc.prebuild(source, files)).toBe(true)
+  })
+
   it('first compile is always a full compile', async () => {
     const r = await inc.compile(doc('Tail body.'))
     expect(r.incremental).toBe(false)

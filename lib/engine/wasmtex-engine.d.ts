@@ -57,8 +57,10 @@ interface WorkerMessage {
     pagePreviewFallback?: boolean;
     checkpointIds?: string[];
     pagePreviewFork?: boolean;
+    previewChannel?: boolean;
     resumeRecorder?: boolean;
     previewState?: unknown;
+    previewSender?: MessagePort;
     result?: string;
     status?: number;
     cmd?: string;
@@ -129,6 +131,7 @@ export declare class WasmTexPdftexEngine extends BaseWorkerEngine<WorkerMessage>
     private lineCheckpointsSupported;
     private pagePreviewSupported;
     private pagePreviewForkSupported;
+    private previewChannel;
     private pagePreviewFallbackSupported;
     private resumeRecorderSupported;
     private previewFallbackId;
@@ -240,6 +243,8 @@ export declare class WasmTexPdftexEngine extends BaseWorkerEngine<WorkerMessage>
      * The opaque state never escapes this method or enables canonical compilation.
      */
     forkForPagePreview(id: string, signal?: AbortSignal, fallbackId?: string): Promise<WasmTexPdftexEngine | null>;
+    private createPreviewFork;
+    private startPreviewReceiver;
     /** Free checkpoints in the worker (all when `ids` is omitted). */
     dropHeapCheckpoints(ids?: string[]): Promise<void>;
     private runCompile;

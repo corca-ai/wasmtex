@@ -42,7 +42,7 @@ export type FileSet = Map<string, string>;
  *  reconcile. */
 export declare function editTouchesLabels(prev: string, next: string): boolean;
 /** Check both additions and removals without allocating a union of project paths. */
-export declare function projectTouchesLabels(previous: FileSet, files: FileSet, main: string): boolean;
+export declare function projectTouchesLabels(previous: ReadonlyMap<string, string>, files: FileSet, main: string): boolean;
 export declare class IncrementalCompiler {
     private readonly engine;
     private readonly maxCheckpoints;
@@ -141,6 +141,7 @@ export declare class IncrementalCompiler {
     private includedContent;
     /** True if the main edit OR any changed included file touched labels/numbering. */
     private changeTouchesLabels;
+    private coversProject;
     private ensureCheckpoint;
     /** Effective head content size: the main-source prefix plus the bytes of the files it
      *  includes (so an \include-only main file isn't mistaken for a tiny head). */
