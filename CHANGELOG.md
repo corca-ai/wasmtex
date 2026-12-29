@@ -15,7 +15,8 @@ breaking changes are called out under **Changed** with a ⚠️ marker.
 
 - Leave pdfTeX's unwritten array capacity untouched during snapshot, checkpoint
   and reset scans, so it no longer becomes resident memory on macOS and Windows.
-  This needs a new engine release. Engines without the export keep full scans.
+  The `2025-5aa5166fd9d8c0f6` and `2026-d9b9285443d10319` engines include it.
+  Engines without the export keep full scans.
 
 ## [0.1.9] - 2026-12-28
 
