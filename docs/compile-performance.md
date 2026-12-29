@@ -293,9 +293,10 @@ The previous SIMD successors are `2025-8c6e06bfa485b81a` and
 `2026-6890bd20ebd9bc85`; the [SIMD qualification](history/checkpoint-simd-2026-12.md)
 records their preserved formats/mirrors, 110,000-byte controller ceiling,
 source identities and measured tradeoffs.
-The current engines `2025-575bb3880bda8fe6` and `2026-53edf88d59201c85`
-support direct preview transfer and bounded restore scans. See the
-[annual qualification](history/checkpoint-transfer-2026-12.md).
+The current engines `2025-5aa5166fd9d8c0f6` and `2026-d9b9285443d10319`
+skip pdfTeX's unwritten heap ranges in snapshot and reset scans. See the
+[annual qualification](history/unwritten-heap-2026-12.md). Their predecessors
+added [direct preview transfer](history/checkpoint-transfer-2026-12.md).
 `scripts/engine-release-components.json` owns the selected workflow runs;
 artifact manifests and receipts own the released file identities. Do not infer
 the current release from a historical benchmark's asset directory.

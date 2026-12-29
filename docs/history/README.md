@@ -7,6 +7,7 @@ level up, starting with the [documentation index](../README.md).
 
 | Record | Scope | Current guide |
 | --- | --- | --- |
+| [Unwritten pdfTeX heap ranges](unwritten-heap-2026-12.md) | Scans that skip unwritten capacity, range checks, and macOS and Linux memory. | [Compile performance](../compile-performance.md) |
 | [Preview transfer and bounded restore](checkpoint-transfer-2026-12.md) | Annual builds, original formats, browser output, timing and RSS. | [Compile performance](../compile-performance.md) |
 | [Chapter checkpoint placement](chapter-planning-2026-12.md) | Focused capture, repeated edits, first-jump cost and return placement. | [Compile performance](../compile-performance.md) |
 | [SDK input storage and repeated edits](sdk-inputs-2026-12.md) | Format input keys, dense chapters, download buffers and repeated book edits. | [Compile performance](../compile-performance.md) |

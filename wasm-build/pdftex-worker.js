@@ -125,7 +125,9 @@ function dumpHeapMemory() {
     // Object.is distinguishes -0 (nonzero sign bit) from all-zero bytes. Reading
     // doubles halves the scan iterations; NaNs and other bit patterns are retained.
     var words = new Float64Array(src);
-    var end = words.length;
+    // Nothing above the allocator's break has been written.
+    var idle = hcIdleRanges();
+    var end = Math.min(words.length, idle.length ? idle[idle.length - 1][0] / 8 : words.length);
     while (end > 0 && Object.is(words[end - 1], 0)) end--;
     var dst = new Uint8Array(src, 0, end * 8).slice();
     self._heapSnapshotMs = performance.now() - started;
@@ -139,6 +141,7 @@ function restoreHeapMemory() {
         return 0;
     }
     var dst = new Uint8Array(wasmMemory.buffer);
+    var next = hcMemoryScanner(hcIdleRanges());
     dst.set(self.initmem);
     // Zero out the omitted initial suffix and any grown memory.
     // memory.grow() during compilation expands the heap but restoreHeapMemory
@@ -147,7 +150,7 @@ function restoreHeapMemory() {
     // stack frames). This causes "Command already defined" / "Can be used only
     // in preamble" / "text input levels exceeded" on subsequent compiles.
     if (dst.length > self.initmem.length) {
-        hcClearMemory(dst, self.initmem.length, dst.length, hcMemoryScanner());
+        hcClearMemory(dst, self.initmem.length, dst.length, next);
     }
     return performance.now() - started;
 }
@@ -1953,14 +1956,46 @@ function hcInstallReadHook() {
 
 // Sparse memory image: immutable nonzero 4 KiB blocks share exact bytes with
 // retained snapshots at the same offset. A grown heap is mostly untouched.
-function hcMemoryScanner() {
+function hcMemoryScanner(idle) {
     var length = wasmMemory.buffer.byteLength;
-    return self.wasmtexCheckpointScan && length <= 0x7fffffff && length % 4096 === 0
+    var next = self.wasmtexCheckpointScan && length <= 0x7fffffff && length % 4096 === 0
         ? self.wasmtexCheckpointScan(wasmMemory) : null;
+    if (!next || !idle || !idle.length) return next;
+    return function(at, end) {
+        for (var i = 0; i < idle.length && at < end; i++) {
+            var from = idle[i][0], to = idle[i][1];
+            if (at >= to) continue;
+            if (at < from) {
+                var found = next(at, Math.min(from, end));
+                if (found < from) return Math.min(found, end);
+            }
+            at = to;
+        }
+        return at < end ? next(at, end) : end;
+    };
 }
 
-// Reading untouched WASM pages can use the operating system's shared zero page.
-// Avoid dirtying that capacity merely to restore bytes that are already zero.
+// Page-aligned [from, to) ranges TeX has allocated but not used, in address
+// order; the last starts at the allocator's break and has no end. Reading one
+// would commit its pages on systems without a shared zero page (macOS,
+// Windows), so scans skip them. They describe the heap as it is now: read them
+// before overwriting it. Engines without the export report none.
+function hcIdleRanges() {
+    if (typeof _wasmtexIdleRanges !== "function") return [];
+    var at = _wasmtexIdleRanges() >>> 2;
+    var words = new Uint32Array(wasmMemory.buffer);
+    var count = words[at], ranges = [];
+    for (var i = 0; i < count; i++) {
+        var from = Math.ceil(words[at + 1 + 2 * i] / 4096) * 4096;
+        var to = Math.floor(words[at + 2 + 2 * i] / 4096) * 4096;
+        if (from < to) ranges.push([from, to]);
+    }
+    ranges.sort(function(a, b) { return a[0] - b[0]; });
+    ranges.push([Math.ceil(words[at + 1 + 2 * count] / 4096) * 4096, Infinity]);
+    return ranges;
+}
+
+// Avoid dirtying untouched capacity merely to restore bytes that are already zero.
 function hcClearMemory(dst, from, end, next) {
     if (!next) { dst.fill(0, from, end); return; }
     var at = Math.ceil(from / 4096) * 4096;
@@ -1980,7 +2015,7 @@ function hcSparseImage() {
     var src = new Uint8Array(wasmMemory.buffer), kept = [], bytes = 0;
     // WebAssembly memory grows in 64 KiB units: every 4 KiB page has
     // exactly 128 batches of eight words. One view covers the whole scan.
-    var words = new Int32Array(src.buffer), next = hcMemoryScanner();
+    var words = new Int32Array(src.buffer), next = hcMemoryScanner(hcIdleRanges());
     for (var at = 0; at < src.length; at += 4096) {
         if (next) {
             at = next(at, src.length);
@@ -2129,6 +2164,7 @@ function hcTakeSnapshot(cp) {
 }
 
 function hcRestoreMemory(snap) {
+    var idle = hcIdleRanges();
     var need = snap.image.length, have = wasmMemory.buffer.byteLength;
     if (need > have) {
         wasmMemory.grow(Math.ceil((need - have) / HC_PAGE));
@@ -2136,7 +2172,7 @@ function hcRestoreMemory(snap) {
     }
     var dst = new Uint8Array(wasmMemory.buffer);
     // Cap fragmented SIMD scans by clearing the remaining suffix once.
-    var next = hcMemoryScanner(), cursor = 0, gaps = 256;
+    var next = hcMemoryScanner(idle), cursor = 0, gaps = 256;
     if (!next) dst.fill(0);
     for (var i = 0; i < snap.image.pages.length; i++) {
         var pg = snap.image.pages[i];

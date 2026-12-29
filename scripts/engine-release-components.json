@@ -10,7 +10,7 @@
       "downloads": [
         {
           "id": "pdftex-bibtex",
-          "runId": 52203515851,
+          "runId": 52536671096,
           "artifacts": [
             "wasm-pdftex",
             "wasm-bibtex"
@@ -79,7 +79,7 @@
       "downloads": [
         {
           "id": "pdftex-bibtex",
-          "runId": 52203515851,
+          "runId": 52536676249,
           "artifacts": [
             "wasm-pdftex-2026",
             "wasm-bibtex-2026"
