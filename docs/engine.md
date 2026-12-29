@@ -699,6 +699,14 @@ the snapshot. This avoids unnecessary writes to untouched memory capacity on
 demand-paged systems. It preserves the original prefix/whole-heap reset bounds,
 including clearing later-grown pdfTeX memory, and does not shrink the WASM heap.
 
+pdfTeX allocates its main memory and font arrays at full capacity and writes a
+small part of them. Reading an untouched page still makes macOS and Windows
+commit it, so a scan of the whole heap costs the memory it only checks.
+`wasmtexIdleRanges` reports the unwritten ranges and the allocator's break, and
+the snapshot, capture and reset scans skip them. The ranges describe the
+current heap and are read before it is overwritten. Array capacities, formats
+and captured bytes do not change. Without the export every scan stays complete.
+
 ## Disposable page-prefix previews
 
 The explicit headless `previewPages()` operation is separate from canonical
