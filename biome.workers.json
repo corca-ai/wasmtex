@@ -227,6 +227,7 @@
           "_main",
           "_malloc",
           "_scanHashTable",
+          "_wasmtexIdleRanges",
           "_setPreviewPageLimit",
           "bloomCandidates",
           "fetchCandidates",
