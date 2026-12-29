@@ -10,6 +10,7 @@ Both annual builds use commit `74db7560ce46f1ac26c906f9ebfdac90fd62db2a` and
 pdfTeX worker SHA-256
 `b7de6bd8134ea94f34603dafacb7c6907896165bed22dec1c11cdaa3a141b71a`.
 The worker grew from 109,904 to 111,542 bytes (30,465 to 30,966 with gzip -9).
+Its size budget moved from 110,000 to 112,000 bytes on both lines.
 In 2026 the checkpoint binary grew by 626 bytes. Formats and package mirrors
 are unchanged, as are the other engine families.
 
